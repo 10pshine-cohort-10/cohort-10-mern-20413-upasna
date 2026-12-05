@@ -6,12 +6,17 @@ const userModel = require('../models/userModel');
 // Register a new user
 const registerUser = async (req, res, next) => {
     try {
-        const { name, email, password } = req.body;
+        const { name, email, password } = req.body || {};
 
-        if (!name || !email || !password) {
+        // Validate required field types
+        if (
+            typeof name !== 'string' ||
+            typeof email !== 'string' ||
+            typeof password !== 'string'
+        ) {
             return res.status(400).json({
                 success: false,
-                message: 'Name, email, and password are required.'
+                message: 'Name, email, and password must be strings.'
             });
         }
 
@@ -34,10 +39,19 @@ const registerUser = async (req, res, next) => {
             });
         }
 
+        // Validate minimum password length
         if (password.length < 8) {
             return res.status(400).json({
                 success: false,
                 message: 'Password must be at least 8 characters long.'
+            });
+        }
+
+        // Prevent bcrypt password truncation
+        if (Buffer.byteLength(password, 'utf8') > 72) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password must not exceed 72 UTF-8 bytes.'
             });
         }
 
@@ -69,24 +83,39 @@ const registerUser = async (req, res, next) => {
     }
 };
 
-
 // Login an existing user
 const loginUser = async (req, res, next) => {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.body || {};
 
-        // Check required fields
-        if (!email || !password) {
+        // Validate required field types
+        if (
+            typeof email !== 'string' ||
+            typeof password !== 'string'
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email and password must be strings.'
+            });
+        }
+
+        const cleanEmail = email.trim().toLowerCase();
+
+        if (!cleanEmail || !password) {
             return res.status(400).json({
                 success: false,
                 message: 'Email and password are required.'
             });
         }
 
-        // Clean email
-        const cleanEmail = email.trim().toLowerCase();
+        // Prevent bcrypt password truncation during login
+        if (Buffer.byteLength(password, 'utf8') > 72) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password must not exceed 72 UTF-8 bytes.'
+            });
+        }
 
-        // Find user in database
         const user = await userModel.findUserByEmail(cleanEmail);
 
         if (!user) {
@@ -96,7 +125,6 @@ const loginUser = async (req, res, next) => {
             });
         }
 
-        // Compare entered password with hashed password
         const isPasswordCorrect = await bcrypt.compare(
             password,
             user.password
@@ -109,14 +137,12 @@ const loginUser = async (req, res, next) => {
             });
         }
 
-        // Generate JWT token
         const token = jwt.sign(
             { id: user.id, email: user.email },
             process.env.JWT_SECRET,
             { expiresIn: '1d' }
         );
 
-        // Send successful login response
         return res.status(200).json({
             success: true,
             message: 'Login successful!',
@@ -133,8 +159,8 @@ const loginUser = async (req, res, next) => {
     }
 };
 
-
 module.exports = {
     registerUser,
     loginUser
 };
+ 
