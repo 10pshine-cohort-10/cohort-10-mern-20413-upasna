@@ -1,5 +1,6 @@
 
 const jwt = require('jsonwebtoken');
+const { jwtSecret } = require('../config/jwt');
 
 const authMiddleware = (req, res, next) => {
     try {
@@ -16,11 +17,8 @@ const authMiddleware = (req, res, next) => {
         // Extract token
         const token = authHeader.split(' ')[1];
 
-        // Verify token
-        const decoded = jwt.verify(
-            token,
-            process.env.JWT_SECRET
-        );
+        // Verify token using validated JWT secret
+        const decoded = jwt.verify(token, jwtSecret);
 
         // Store authenticated user information
         req.user = decoded;
