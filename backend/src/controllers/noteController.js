@@ -4,12 +4,19 @@ const noteModel = require('../models/noteModel');
 // Create a new note
 const createNote = async (req, res, next) => {
     try {
-        const { title, content } = req.body;
+        const { title, content } = req.body || {};
 
-        if (!title || !title.trim()) {
+        if (typeof title !== 'string' || !title.trim()) {
             return res.status(400).json({
                 success: false,
                 message: 'Note title is required.'
+            });
+        }
+
+        if (content !== undefined && typeof content !== 'string') {
+            return res.status(400).json({
+                success: false,
+                message: 'Note content must be a string.'
             });
         }
 
@@ -30,7 +37,6 @@ const createNote = async (req, res, next) => {
     }
 };
 
-
 // Get all notes of logged-in user
 const getAllNotes = async (req, res, next) => {
     try {
@@ -46,7 +52,6 @@ const getAllNotes = async (req, res, next) => {
         next(error);
     }
 };
-
 
 // Get a single note
 const getSingleNote = async (req, res, next) => {
@@ -73,16 +78,22 @@ const getSingleNote = async (req, res, next) => {
     }
 };
 
-
 // Update a note
 const editNote = async (req, res, next) => {
     try {
-        const { title, content } = req.body;
+        const { title, content } = req.body || {};
 
-        if (!title || !title.trim()) {
+        if (typeof title !== 'string' || !title.trim()) {
             return res.status(400).json({
                 success: false,
                 message: 'Note title is required.'
+            });
+        }
+
+        if (content !== undefined && typeof content !== 'string') {
+            return res.status(400).json({
+                success: false,
+                message: 'Note content must be a string.'
             });
         }
 
@@ -110,7 +121,6 @@ const editNote = async (req, res, next) => {
     }
 };
 
-
 // Delete a note
 const removeNote = async (req, res, next) => {
     try {
@@ -135,7 +145,6 @@ const removeNote = async (req, res, next) => {
         next(error);
     }
 };
-
 
 module.exports = {
     createNote,
