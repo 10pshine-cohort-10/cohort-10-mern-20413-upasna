@@ -1,0 +1,420 @@
+
+import { expect } from 'chai';
+import { createRequire } from 'node:module';
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+
+const mysql = require('mysql2/promise');
+const request = require('supertest');
+
+// Integration tests must be explicitly enabled
+const integrationSuite =
+    process.env.RUN_DB_INTEGRATION === '1'
+        ? describe
+        : describe.skip;
+
+integrationSuite('Notes App API Integration Tests', function () {
+
+    this.timeout(20000);
+
+    let adminConnection;
+    let db;
+    let app;
+    let databaseCreated = false;
+
+    const testDatabase =
+        'notes_integration_test_' +
+        randomBytes(6).toString('hex');
+
+    const password = 'TestPass123!';
+
+    before(async function () {
+
+        // Ensure application modules are not already loaded
+        if (
+            require.cache[
+                require.resolve('../../src/config/database')
+            ]
+        ) {
+            throw new Error(
+                'Run integration tests in a separate process.'
+            );
+        }
+
+        require('dotenv').config();
+
+        const host = process.env.DB_HOST || 'localhost';
+
+        // Restrict these tests to a local database server
+        if (!['localhost', '127.0.0.1', '::1'].includes(host)) {
+            throw new Error(
+                'Integration tests require a local database server.'
+            );
+        }
+
+        adminConnection = await mysql.createConnection({
+            host,
+            user: process.env.DB_USER,
+            password: process.env.DB_PASSWORD,
+            port: Number(process.env.DB_PORT || 3306)
+        });
+
+        // Create a separate temporary database
+        await adminConnection.query(
+            'CREATE DATABASE `' + testDatabase + '` ' +
+            'CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci'
+        );
+
+        databaseCreated = true;
+
+        await adminConnection.query(
+            'USE `' + testDatabase + '`'
+        );
+
+        const schema = readFileSync(
+            new URL(
+                '../../database/schema.sql',
+                import.meta.url
+            ),
+            'utf8'
+        );
+
+        const statements = schema
+            .replace(/^\s*--.*$/gm, '')
+            .split(';')
+            .map(statement => statement.trim())
+            .filter(Boolean);
+
+        const tableStatements = statements.filter(
+            statement =>
+                /^CREATE TABLE IF NOT EXISTS (users|notes)\s*\(/i
+                    .test(statement)
+        );
+
+        expect(tableStatements).to.have.lengthOf(2);
+
+        for (const statement of tableStatements) {
+            await adminConnection.query(statement);
+        }
+
+        // Use temporary configuration for this process only
+        process.env.DB_NAME = testDatabase;
+        process.env.JWT_SECRET =
+            randomBytes(32).toString('hex');
+
+        process.env.LOG_LEVEL = 'silent';
+
+        db = require('../../src/config/database');
+        app = require('../../src/server');
+
+        const [selected] = await db.query(
+            'SELECT DATABASE() AS database_name'
+        );
+
+        expect(selected[0].database_name)
+            .to.equal(testDatabase);
+    });
+
+    after(async function () {
+        try {
+            if (db) {
+                await db.end();
+            }
+        } finally {
+            if (adminConnection) {
+                try {
+                    if (databaseCreated) {
+                        await adminConnection.query(
+                            'DROP DATABASE `' +
+                            testDatabase + '`'
+                        );
+
+                        console.log(
+                            'Temporary integration database removed.'
+                        );
+                    }
+                } finally {
+                    await adminConnection.end();
+                }
+            }
+        }
+    });
+
+    // Create and authenticate an independent test user
+    async function createAccount() {
+        const email =
+            'integration-' +
+            randomBytes(8).toString('hex') +
+            '@example.com';
+
+        const registration = await request(app)
+            .post('/api/auth/register')
+            .send({
+                name: 'Integration Test User',
+                email,
+                password
+            });
+
+        expect(registration.status).to.equal(201);
+
+        const login = await request(app)
+            .post('/api/auth/login')
+            .send({ email, password });
+
+        expect(login.status).to.equal(200);
+        expect(login.body.token).to.be.a('string');
+
+        return {
+            id: registration.body.user.id,
+            email,
+            token: 'Bearer ' + login.body.token
+        };
+    }
+
+    it('should return a successful health response', async function () {
+        const response = await request(app)
+            .get('/api/health');
+
+        expect(response.status).to.equal(200);
+        expect(response.body.success).to.equal(true);
+    });
+
+    it('should return 404 for unknown endpoints', async function () {
+        const response = await request(app)
+            .get('/api/unknown');
+
+        expect(response.status).to.equal(404);
+        expect(response.body.success).to.equal(false);
+    });
+
+    it('should return 400 for malformed JSON', async function () {
+        const response = await request(app)
+            .post('/api/auth/register')
+            .set('Content-Type', 'application/json')
+            .send('{"name":');
+
+        expect(response.status).to.equal(400);
+
+        expect(response.body.message).to.equal(
+            'Invalid JSON request body.'
+        );
+    });
+
+    it('should reject requests without authentication', async function () {
+        const response = await request(app)
+            .get('/api/notes');
+
+        expect(response.status).to.equal(401);
+        expect(response.body.success).to.equal(false);
+    });
+
+    it('should reject invalid JWT tokens', async function () {
+        const response = await request(app)
+            .get('/api/notes')
+            .set('Authorization', 'Bearer invalid-token');
+
+        expect(response.status).to.equal(401);
+    });
+
+    it('should register and authenticate users securely', async function () {
+
+        const user = await createAccount();
+
+        // Confirm password is hashed in the database
+        const [rows] = await db.execute(
+            'SELECT password FROM users WHERE id = ?',
+            [user.id]
+        );
+
+        const bcrypt = require('bcryptjs');
+
+        expect(rows).to.have.lengthOf(1);
+        expect(rows[0].password).not.to.equal(password);
+
+        expect(
+            await bcrypt.compare(password, rows[0].password)
+        ).to.equal(true);
+
+        const duplicate = await request(app)
+            .post('/api/auth/register')
+            .send({
+                name: 'Duplicate User',
+                email: user.email,
+                password
+            });
+
+        expect(duplicate.status).to.equal(409);
+
+        const wrongLogin = await request(app)
+            .post('/api/auth/login')
+            .send({
+                email: user.email,
+                password: 'WrongPassword123!'
+            });
+
+        expect(wrongLogin.status).to.equal(401);
+
+        const login = await request(app)
+            .post('/api/auth/login')
+            .send({
+                email: user.email,
+                password
+            });
+
+        expect(login.status).to.equal(200);
+
+        expect(login.body.user)
+            .not.to.have.property('password');
+    });
+
+    it('should support complete note CRUD and prevent cross-user access', async function () {
+
+        const owner = await createAccount();
+        const otherUser = await createAccount();
+
+        // Create a note
+        const created = await request(app)
+            .post('/api/notes')
+            .set('Authorization', owner.token)
+            .send({
+                title: 'Integration Test Note',
+                content: '<p>Original content</p>'
+            });
+
+        expect(created.status).to.equal(201);
+
+        const noteId = created.body.note.id;
+
+        expect(created.body.note.user_id)
+            .to.equal(owner.id);
+
+        // Retrieve all notes
+        const allNotes = await request(app)
+            .get('/api/notes')
+            .set('Authorization', owner.token);
+
+        expect(allNotes.status).to.equal(200);
+        expect(allNotes.body.count).to.equal(1);
+
+        // Retrieve a single note
+        const single = await request(app)
+            .get('/api/notes/' + noteId)
+            .set('Authorization', owner.token);
+
+        expect(single.status).to.equal(200);
+        expect(single.body.note.id).to.equal(noteId);
+
+        // Update the note
+        const updatedContent =
+            '<p><strong>Updated content</strong></p>';
+
+        const updated = await request(app)
+            .put('/api/notes/' + noteId)
+            .set('Authorization', owner.token)
+            .send({
+                title: 'Updated Note',
+                content: updatedContent
+            });
+
+        expect(updated.status).to.equal(200);
+
+        // Another user must not see the note
+        const otherNotes = await request(app)
+            .get('/api/notes')
+            .set('Authorization', otherUser.token);
+
+        expect(otherNotes.status).to.equal(200);
+        expect(otherNotes.body.count).to.equal(0);
+
+        const crossRead = await request(app)
+            .get('/api/notes/' + noteId)
+            .set('Authorization', otherUser.token);
+
+        expect(crossRead.status).to.equal(404);
+
+        const crossUpdate = await request(app)
+            .put('/api/notes/' + noteId)
+            .set('Authorization', otherUser.token)
+            .send({
+                title: 'Unauthorized update',
+                content: 'Unauthorized content'
+            });
+
+        expect(crossUpdate.status).to.equal(404);
+
+        const crossDelete = await request(app)
+            .delete('/api/notes/' + noteId)
+            .set('Authorization', otherUser.token);
+
+        expect(crossDelete.status).to.equal(404);
+
+        // Confirm the owner's note remains unchanged
+        const ownerCheck = await request(app)
+            .get('/api/notes/' + noteId)
+            .set('Authorization', owner.token);
+
+        expect(ownerCheck.status).to.equal(200);
+
+        expect(ownerCheck.body.note.title)
+            .to.equal('Updated Note');
+
+        expect(ownerCheck.body.note.content)
+            .to.equal(updatedContent);
+
+        // Owner deletes the note
+        const deleted = await request(app)
+            .delete('/api/notes/' + noteId)
+            .set('Authorization', owner.token);
+
+        expect(deleted.status).to.equal(200);
+
+        const missing = await request(app)
+            .get('/api/notes/' + noteId)
+            .set('Authorization', owner.token);
+
+        expect(missing.status).to.equal(404);
+    });
+
+    it('should reject invalid note inputs', async function () {
+
+        const user = await createAccount();
+
+        const invalidTitle = await request(app)
+            .post('/api/notes')
+            .set('Authorization', user.token)
+            .send({
+                title: '   ',
+                content: 'Test'
+            });
+
+        expect(invalidTitle.status).to.equal(400);
+
+        const oversizedTitle = await request(app)
+            .post('/api/notes')
+            .set('Authorization', user.token)
+            .send({
+                title: 'a'.repeat(256)
+            });
+
+        expect(oversizedTitle.status).to.equal(400);
+
+        const invalidContent = await request(app)
+            .post('/api/notes')
+            .set('Authorization', user.token)
+            .send({
+                title: 'Valid title',
+                content: 123
+            });
+
+        expect(invalidContent.status).to.equal(400);
+
+        const notes = await request(app)
+            .get('/api/notes')
+            .set('Authorization', user.token);
+
+        expect(notes.status).to.equal(200);
+        expect(notes.body.count).to.equal(0);
+    });
+});

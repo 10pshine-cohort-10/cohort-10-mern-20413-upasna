@@ -1,0 +1,7 @@
+
+{
+    "spec": "tests/**/*.test.mjs",
+    "timeout": 10000,
+    "reporter": "spec",
+    "parallel": false
+}
