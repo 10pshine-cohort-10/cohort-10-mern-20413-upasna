@@ -1,4 +1,3 @@
-
 {
   "name": "backend",
   "version": "1.0.0",
@@ -7,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "mocha"
+    "test": "mocha",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
     "10pearls",
@@ -28,9 +28,14 @@
     "pino-http": "^11.0.0"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.19.4",
     "chai": "^6.3.0",
     "mocha": "^12.0.3",
     "nodemon": "^3.1.14",
-    "supertest": "^7.3.2"
+    "supertest": "^7.3.2",
+    "typescript": "^7.0.2"
   }
 }

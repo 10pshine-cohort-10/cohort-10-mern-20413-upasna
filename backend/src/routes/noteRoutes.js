@@ -1,33 +1,19 @@
 
 const express = require('express');
-const router = express.Router();
-
+const noteController = require('../controllers/noteController');
 const authMiddleware = require('../middleware/authMiddleware');
 
-const {
-    createNote,
-    getAllNotes,
-    getSingleNote,
-    editNote,
-    removeNote
-} = require('../controllers/noteController');
+/** @type {import('express').Router} */
+const router = express.Router();
 
-// All routes below require login
+// Protect all note routes
 router.use(authMiddleware);
 
-// Create a note
-router.post('/', createNote);
-
-// Get all notes
-router.get('/', getAllNotes);
-
-// Get a single note
-router.get('/:id', getSingleNote);
-
-// Update a note
-router.put('/:id', editNote);
-
-// Delete a note
-router.delete('/:id', removeNote);
+// Notes CRUD routes
+router.post('/', noteController.createNote);
+router.get('/', noteController.getAllNotes);
+router.get('/:id', noteController.getSingleNote);
+router.put('/:id', noteController.editNote);
+router.delete('/:id', noteController.removeNote);
 
 module.exports = router;

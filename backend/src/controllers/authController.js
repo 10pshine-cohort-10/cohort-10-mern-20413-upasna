@@ -4,7 +4,18 @@ const jwt = require('jsonwebtoken');
 const userModel = require('../models/userModel');
 const { jwtSecret } = require('../config/jwt');
 
+/** @typedef {import('express').Response} Response */
+/** @typedef {import('express').NextFunction} NextFunction */
+/** @typedef {import('../types').RegisterBody} RegisterBody */
+/** @typedef {import('../types').LoginBody} LoginBody */
+
 // Register a new user
+/**
+ * @param {import('express').Request<{}, {}, RegisterBody>} req
+ * @param {Response} res
+ * @param {NextFunction} next
+ * @returns {Promise<Response | void>}
+ */
 const registerUser = async (req, res, next) => {
     try {
         const { name, email, password } = req.body || {};
@@ -85,6 +96,12 @@ const registerUser = async (req, res, next) => {
 };
 
 // Login an existing user
+/**
+ * @param {import('express').Request<{}, {}, LoginBody>} req
+ * @param {Response} res
+ * @param {NextFunction} next
+ * @returns {Promise<Response | void>}
+ */
 const loginUser = async (req, res, next) => {
     try {
         const { email, password } = req.body || {};

@@ -4,7 +4,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const pino = require('pino');
-const pinoHttp = require('pino-http');
+const { pinoHttp } = require('pino-http');
 
 const authRoutes = require('./routes/authRoutes');
 const noteRoutes = require('./routes/noteRoutes');
@@ -57,19 +57,47 @@ app.use((req, res) => {
     });
 });
 
-// Global exception handling middleware
-app.use((err, req, res, next) => {
-    const status = err.status || err.statusCode || 500;
+/**
+ * Global exception handling middleware
+ * @param {unknown} err
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {import('express').Response | void}
+ */
+const errorHandler = (err, req, res, next) => {
+    const details =
+        typeof err === 'object' && err !== null
+            ? err
+            : {};
+
+    const status =
+        ('status' in details && details.status) ||
+        ('statusCode' in details && details.statusCode) ||
+        500;
 
     const statusCode =
-        Number.isInteger(status) && status >= 400 && status <= 599
+        typeof status === 'number' &&
+        Number.isInteger(status) &&
+        status >= 400 &&
+        status <= 599
             ? status
             : 500;
+
+    const errorType =
+        'type' in details && typeof details.type === 'string'
+            ? details.type
+            : undefined;
+
+    const errorName =
+        'name' in details && typeof details.name === 'string'
+            ? details.name
+            : 'Error';
 
     const requestLogger = req.log || logger;
 
     requestLogger.error({
-        errorType: err.type || err.name,
+        errorType: errorType || errorName,
         statusCode
     }, 'Request failed');
 
@@ -79,7 +107,7 @@ app.use((err, req, res, next) => {
 
     let message = 'Something went wrong. Please try again.';
 
-    if (err.type === 'entity.parse.failed') {
+    if (errorType === 'entity.parse.failed') {
         message = 'Invalid JSON request body.';
     } else if (statusCode === 413) {
         message = 'Request body is too large.';
@@ -93,7 +121,10 @@ app.use((err, req, res, next) => {
         success: false,
         message
     });
-});
+};
+
+// Register global exception middleware
+app.use(errorHandler);
 
 // Start server
 const PORT = process.env.PORT || 5000;

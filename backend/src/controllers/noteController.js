@@ -1,9 +1,27 @@
 
 const noteModel = require('../models/noteModel');
 
+/** @typedef {import('express').Response} Response */
+/** @typedef {import('express').NextFunction} NextFunction */
+/** @typedef {import('../types').NoteBody} NoteBody */
+/** @typedef {import('../types').NoteParams} NoteParams */
+
 // Create a new note
+/**
+ * @param {import('express').Request<{}, {}, NoteBody>} req
+ * @param {Response} res
+ * @param {NextFunction} next
+ * @returns {Promise<Response | void>}
+ */
 const createNote = async (req, res, next) => {
     try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Access denied. Please log in first.'
+            });
+        }
+
         const { title, content } = req.body || {};
 
         if (typeof title !== 'string' || !title.trim()) {
@@ -38,8 +56,21 @@ const createNote = async (req, res, next) => {
 };
 
 // Get all notes of logged-in user
+/**
+ * @param {import('express').Request} req
+ * @param {Response} res
+ * @param {NextFunction} next
+ * @returns {Promise<Response | void>}
+ */
 const getAllNotes = async (req, res, next) => {
     try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Access denied. Please log in first.'
+            });
+        }
+
         const notes = await noteModel.getNotesByUser(req.user.id);
 
         return res.status(200).json({
@@ -54,8 +85,21 @@ const getAllNotes = async (req, res, next) => {
 };
 
 // Get a single note
+/**
+ * @param {import('express').Request<NoteParams>} req
+ * @param {Response} res
+ * @param {NextFunction} next
+ * @returns {Promise<Response | void>}
+ */
 const getSingleNote = async (req, res, next) => {
     try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Access denied. Please log in first.'
+            });
+        }
+
         const note = await noteModel.getNoteById(
             req.params.id,
             req.user.id
@@ -79,8 +123,21 @@ const getSingleNote = async (req, res, next) => {
 };
 
 // Update a note
+/**
+ * @param {import('express').Request<NoteParams, {}, NoteBody>} req
+ * @param {Response} res
+ * @param {NextFunction} next
+ * @returns {Promise<Response | void>}
+ */
 const editNote = async (req, res, next) => {
     try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Access denied. Please log in first.'
+            });
+        }
+
         const { title, content } = req.body || {};
 
         if (typeof title !== 'string' || !title.trim()) {
@@ -122,8 +179,21 @@ const editNote = async (req, res, next) => {
 };
 
 // Delete a note
+/**
+ * @param {import('express').Request<NoteParams>} req
+ * @param {Response} res
+ * @param {NextFunction} next
+ * @returns {Promise<Response | void>}
+ */
 const removeNote = async (req, res, next) => {
     try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Access denied. Please log in first.'
+            });
+        }
+
         const deleted = await noteModel.deleteNote(
             req.params.id,
             req.user.id
