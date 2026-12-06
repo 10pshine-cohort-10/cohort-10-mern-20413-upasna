@@ -1,5 +1,5 @@
 
-const noteModel = require('../models/noteModel');
+const noteService = require('../services/noteService');
 
 /** @typedef {import('express').Response} Response */
 /** @typedef {import('express').NextFunction} NextFunction */
@@ -22,32 +22,34 @@ const createNote = async (req, res, next) => {
             });
         }
 
-        const { title, content } = req.body || {};
-
-        if (typeof title !== 'string' || !title.trim()) {
-            return res.status(400).json({
-                success: false,
-                message: 'Note title is required.'
-            });
-        }
-
-        if (content !== undefined && typeof content !== 'string') {
-            return res.status(400).json({
-                success: false,
-                message: 'Note content must be a string.'
-            });
-        }
-
-        const note = await noteModel.createNote(
+        const result = await noteService.createNote(
             req.user.id,
-            title.trim(),
-            content || ''
+            req.body
         );
+
+        if (result.kind === 'invalid') {
+            req.log.warn({
+                event: 'note_creation_failed',
+                userId: req.user.id,
+                reason: 'invalid_input'
+            }, 'Note creation rejected');
+
+            return res.status(400).json({
+                success: false,
+                message: result.message
+            });
+        }
+
+        req.log.info({
+            event: 'note_created',
+            userId: req.user.id,
+            noteId: result.note.id
+        }, 'Note created successfully');
 
         return res.status(201).json({
             success: true,
             message: 'Note created successfully!',
-            note
+            note: result.note
         });
 
     } catch (error) {
@@ -71,7 +73,13 @@ const getAllNotes = async (req, res, next) => {
             });
         }
 
-        const notes = await noteModel.getNotesByUser(req.user.id);
+        const notes = await noteService.getAllNotes(req.user.id);
+
+        req.log.info({
+            event: 'notes_retrieved',
+            userId: req.user.id,
+            noteCount: notes.length
+        }, 'User notes retrieved successfully');
 
         return res.status(200).json({
             success: true,
@@ -100,21 +108,33 @@ const getSingleNote = async (req, res, next) => {
             });
         }
 
-        const note = await noteModel.getNoteById(
+        const result = await noteService.getSingleNote(
             req.params.id,
             req.user.id
         );
 
-        if (!note) {
+        if (result.kind === 'notFound') {
+            req.log.warn({
+                event: 'note_retrieval_failed',
+                userId: req.user.id,
+                reason: 'not_found_or_not_owned'
+            }, 'Note retrieval rejected');
+
             return res.status(404).json({
                 success: false,
-                message: 'Note not found.'
+                message: result.message
             });
         }
 
+        req.log.info({
+            event: 'note_retrieved',
+            userId: req.user.id,
+            noteId: result.note.id
+        }, 'Note retrieved successfully');
+
         return res.status(200).json({
             success: true,
-            note
+            note: result.note
         });
 
     } catch (error) {
@@ -138,35 +158,47 @@ const editNote = async (req, res, next) => {
             });
         }
 
-        const { title, content } = req.body || {};
-
-        if (typeof title !== 'string' || !title.trim()) {
-            return res.status(400).json({
-                success: false,
-                message: 'Note title is required.'
-            });
-        }
-
-        if (content !== undefined && typeof content !== 'string') {
-            return res.status(400).json({
-                success: false,
-                message: 'Note content must be a string.'
-            });
-        }
-
-        const updated = await noteModel.updateNote(
+        const result = await noteService.editNote(
             req.params.id,
             req.user.id,
-            title.trim(),
-            content || ''
+            req.body
         );
 
-        if (!updated) {
-            return res.status(404).json({
+        if (result.kind === 'invalid') {
+            req.log.warn({
+                event: 'note_update_failed',
+                userId: req.user.id,
+                reason: 'invalid_input'
+            }, 'Note update rejected');
+
+            return res.status(400).json({
                 success: false,
-                message: 'Note not found.'
+                message: result.message
             });
         }
+
+        if (result.kind === 'notFound') {
+            req.log.warn({
+                event: 'note_update_failed',
+                userId: req.user.id,
+                reason: 'not_found_or_not_owned'
+            }, 'Note update rejected');
+
+            return res.status(404).json({
+                success: false,
+                message: result.message
+            });
+        }
+
+        const noteId = Number(req.params.id);
+
+        req.log.info({
+            event: 'note_updated',
+            userId: req.user.id,
+            noteId: Number.isSafeInteger(noteId) && noteId > 0
+                ? noteId
+                : undefined
+        }, 'Note updated successfully');
 
         return res.status(200).json({
             success: true,
@@ -194,17 +226,33 @@ const removeNote = async (req, res, next) => {
             });
         }
 
-        const deleted = await noteModel.deleteNote(
+        const result = await noteService.removeNote(
             req.params.id,
             req.user.id
         );
 
-        if (!deleted) {
+        if (result.kind === 'notFound') {
+            req.log.warn({
+                event: 'note_deletion_failed',
+                userId: req.user.id,
+                reason: 'not_found_or_not_owned'
+            }, 'Note deletion rejected');
+
             return res.status(404).json({
                 success: false,
-                message: 'Note not found.'
+                message: result.message
             });
         }
+
+        const noteId = Number(req.params.id);
+
+        req.log.info({
+            event: 'note_deleted',
+            userId: req.user.id,
+            noteId: Number.isSafeInteger(noteId) && noteId > 0
+                ? noteId
+                : undefined
+        }, 'Note deleted successfully');
 
         return res.status(200).json({
             success: true,

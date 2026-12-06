@@ -1,0 +1,210 @@
+
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const userModel = require('../models/userModel');
+const { jwtSecret } = require('../config/jwt');
+
+/** @typedef {import('../types').RegisterBody} RegisterBody */
+/** @typedef {import('../types').LoginBody} LoginBody */
+/** @typedef {import('../types').PublicUser} PublicUser */
+
+/**
+ * @typedef {(
+ *     { kind: 'invalid', message: string } |
+ *     { kind: 'conflict', message: string } |
+ *     { kind: 'success', user: PublicUser }
+ * )} RegisterResult
+ */
+
+/**
+ * @typedef {(
+ *     { kind: 'invalid', message: string } |
+ *     { kind: 'unauthorized', message: string } |
+ *     { kind: 'success', token: string, user: PublicUser }
+ * )} LoginResult
+ */
+
+/**
+ * Register a new user.
+ * @param {RegisterBody} body
+ * @returns {Promise<RegisterResult>}
+ */
+const registerUser = async (body) => {
+    try {
+        const { name, email, password } = body || {};
+
+        if (
+            typeof name !== 'string' ||
+            typeof email !== 'string' ||
+            typeof password !== 'string'
+        ) {
+            return {
+                kind: 'invalid',
+                message: 'Name, email, and password must be strings.'
+            };
+        }
+
+        const cleanName = name.trim();
+        const cleanEmail = email.trim().toLowerCase();
+
+        if (!cleanName) {
+            return {
+                kind: 'invalid',
+                message: 'Name cannot be empty.'
+            };
+        }
+
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailPattern.test(cleanEmail)) {
+            return {
+                kind: 'invalid',
+                message: 'Please enter a valid email address.'
+            };
+        }
+
+        if (password.length < 8) {
+            return {
+                kind: 'invalid',
+                message: 'Password must be at least 8 characters long.'
+            };
+        }
+
+        // Prevent bcrypt password truncation
+        if (Buffer.byteLength(password, 'utf8') > 72) {
+            return {
+                kind: 'invalid',
+                message: 'Password must not exceed 72 UTF-8 bytes.'
+            };
+        }
+
+        const existingUser =
+            await userModel.findUserByEmail(cleanEmail);
+
+        if (existingUser) {
+            return {
+                kind: 'conflict',
+                message: 'An account with this email already exists.'
+            };
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 12);
+
+        const newUser = await userModel.createUser(
+            cleanName,
+            cleanEmail,
+            hashedPassword
+        );
+
+        return {
+            kind: 'success',
+            user: newUser
+        };
+
+    } catch (error) {
+        // Preserve existing model-level exception details
+        if (error instanceof Error) {
+            throw error;
+        }
+
+        throw new Error('Registration operation failed.', {
+            cause: error
+        });
+    }
+};
+
+/**
+ * Authenticate an existing user.
+ * @param {LoginBody} body
+ * @returns {Promise<LoginResult>}
+ */
+const loginUser = async (body) => {
+    try {
+        const { email, password } = body || {};
+
+        if (
+            typeof email !== 'string' ||
+            typeof password !== 'string'
+        ) {
+            return {
+                kind: 'invalid',
+                message: 'Email and password must be strings.'
+            };
+        }
+
+        const cleanEmail = email.trim().toLowerCase();
+
+        if (!cleanEmail || !password) {
+            return {
+                kind: 'invalid',
+                message: 'Email and password are required.'
+            };
+        }
+
+        // Prevent bcrypt password truncation
+        if (Buffer.byteLength(password, 'utf8') > 72) {
+            return {
+                kind: 'invalid',
+                message: 'Password must not exceed 72 UTF-8 bytes.'
+            };
+        }
+
+        const user = await userModel.findUserByEmail(cleanEmail);
+
+        if (!user) {
+            return {
+                kind: 'unauthorized',
+                message: 'Invalid email or password.'
+            };
+        }
+
+        const isPasswordCorrect = await bcrypt.compare(
+            password,
+            user.password
+        );
+
+        if (!isPasswordCorrect) {
+            return {
+                kind: 'unauthorized',
+                message: 'Invalid email or password.'
+            };
+        }
+
+        const token = jwt.sign(
+            {
+                id: user.id,
+                email: user.email
+            },
+            jwtSecret,
+            {
+                algorithm: 'HS256',
+                expiresIn: '1d'
+            }
+        );
+
+        return {
+            kind: 'success',
+            token,
+            user: {
+                id: user.id,
+                name: user.name,
+                email: user.email
+            }
+        };
+
+    } catch (error) {
+        // Preserve existing model-level exception details
+        if (error instanceof Error) {
+            throw error;
+        }
+
+        throw new Error('Login operation failed.', {
+            cause: error
+        });
+    }
+};
+
+module.exports = {
+    registerUser,
+    loginUser
+};

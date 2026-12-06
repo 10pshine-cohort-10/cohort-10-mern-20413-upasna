@@ -1,8 +1,5 @@
 
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const userModel = require('../models/userModel');
-const { jwtSecret } = require('../config/jwt');
+const authService = require('../services/authService');
 
 /** @typedef {import('express').Response} Response */
 /** @typedef {import('express').NextFunction} NextFunction */
@@ -18,76 +15,41 @@ const { jwtSecret } = require('../config/jwt');
  */
 const registerUser = async (req, res, next) => {
     try {
-        const { name, email, password } = req.body || {};
+        const result = await authService.registerUser(req.body);
 
-        // Validate required field types
-        if (
-            typeof name !== 'string' ||
-            typeof email !== 'string' ||
-            typeof password !== 'string'
-        ) {
+        if (result.kind === 'invalid') {
+            req.log.warn({
+                event: 'registration_failed',
+                reason: 'invalid_input'
+            }, 'Registration rejected');
+
             return res.status(400).json({
                 success: false,
-                message: 'Name, email, and password must be strings.'
+                message: result.message
             });
         }
 
-        const cleanName = name.trim();
-        const cleanEmail = email.trim().toLowerCase();
+        if (result.kind === 'conflict') {
+            req.log.warn({
+                event: 'registration_failed',
+                reason: 'duplicate_email'
+            }, 'Registration rejected');
 
-        if (!cleanName) {
-            return res.status(400).json({
-                success: false,
-                message: 'Name cannot be empty.'
-            });
-        }
-
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!emailPattern.test(cleanEmail)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Please enter a valid email address.'
-            });
-        }
-
-        // Validate minimum password length
-        if (password.length < 8) {
-            return res.status(400).json({
-                success: false,
-                message: 'Password must be at least 8 characters long.'
-            });
-        }
-
-        // Prevent bcrypt password truncation
-        if (Buffer.byteLength(password, 'utf8') > 72) {
-            return res.status(400).json({
-                success: false,
-                message: 'Password must not exceed 72 UTF-8 bytes.'
-            });
-        }
-
-        const existingUser = await userModel.findUserByEmail(cleanEmail);
-
-        if (existingUser) {
             return res.status(409).json({
                 success: false,
-                message: 'An account with this email already exists.'
+                message: result.message
             });
         }
 
-        const hashedPassword = await bcrypt.hash(password, 12);
-
-        const newUser = await userModel.createUser(
-            cleanName,
-            cleanEmail,
-            hashedPassword
-        );
+        req.log.info({
+            event: 'user_registered',
+            userId: result.user.id
+        }, 'User registered successfully');
 
         return res.status(201).json({
             success: true,
             message: 'Account registered successfully!',
-            user: newUser
+            user: result.user
         });
 
     } catch (error) {
@@ -104,73 +66,42 @@ const registerUser = async (req, res, next) => {
  */
 const loginUser = async (req, res, next) => {
     try {
-        const { email, password } = req.body || {};
+        const result = await authService.loginUser(req.body);
 
-        // Validate required field types
-        if (
-            typeof email !== 'string' ||
-            typeof password !== 'string'
-        ) {
+        if (result.kind === 'invalid') {
+            req.log.warn({
+                event: 'login_failed',
+                reason: 'invalid_input'
+            }, 'Login rejected');
+
             return res.status(400).json({
                 success: false,
-                message: 'Email and password must be strings.'
+                message: result.message
             });
         }
 
-        const cleanEmail = email.trim().toLowerCase();
+        if (result.kind === 'unauthorized') {
+            req.log.warn({
+                event: 'login_failed',
+                reason: 'invalid_credentials'
+            }, 'Login rejected');
 
-        if (!cleanEmail || !password) {
-            return res.status(400).json({
-                success: false,
-                message: 'Email and password are required.'
-            });
-        }
-
-        // Prevent bcrypt password truncation during login
-        if (Buffer.byteLength(password, 'utf8') > 72) {
-            return res.status(400).json({
-                success: false,
-                message: 'Password must not exceed 72 UTF-8 bytes.'
-            });
-        }
-
-        const user = await userModel.findUserByEmail(cleanEmail);
-
-        if (!user) {
             return res.status(401).json({
                 success: false,
-                message: 'Invalid email or password.'
+                message: result.message
             });
         }
 
-        const isPasswordCorrect = await bcrypt.compare(
-            password,
-            user.password
-        );
-
-        if (!isPasswordCorrect) {
-            return res.status(401).json({
-                success: false,
-                message: 'Invalid email or password.'
-            });
-        }
-
-        // Generate token using validated JWT secret
-        const token = jwt.sign(
-            { id: user.id, email: user.email },
-            jwtSecret,
-            { expiresIn: '1d' }
-        );
+        req.log.info({
+            event: 'user_logged_in',
+            userId: result.user.id
+        }, 'User logged in successfully');
 
         return res.status(200).json({
             success: true,
             message: 'Login successful!',
-            token,
-            user: {
-                id: user.id,
-                name: user.name,
-                email: user.email
-            }
+            token: result.token,
+            user: result.user
         });
 
     } catch (error) {
