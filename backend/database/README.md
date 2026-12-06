@@ -1,0 +1,184 @@
+
+# Notes App - Database Documentation
+
+## 1. Overview
+
+The Notes App uses MySQL-compatible relational database
+storage to manage user accounts and private notes.
+
+- Database name: notes_app_db
+- Storage engine: InnoDB
+- Character set: utf8mb4
+- Collation: utf8mb4_general_ci
+
+## 2. Database Setup
+
+### Prerequisites
+
+- MySQL or compatible MariaDB server
+- Node.js and npm
+- Access to a database user with appropriate permissions
+
+### Step 1: Create the Database
+
+Open MySQL Workbench, phpMyAdmin, or another compatible
+SQL client.
+
+Open and execute the following SQL file:
+
+    database/schema.sql
+
+The script creates the database and its required tables
+if they do not already exist.
+
+### Step 2: Configure Environment Variables
+
+From the backend directory, create a .env file using
+the provided .env.example file.
+
+PowerShell:
+
+    Copy-Item .env.example .env
+
+Only run this command if a .env file does not already exist.
+
+Configure the following variables:
+
+| Variable | Description |
+|---|---|
+| PORT | Backend server port |
+| LOG_LEVEL | Pino logging level |
+| DB_HOST | Database server hostname |
+| DB_USER | Database username |
+| DB_PASSWORD | Database password |
+| DB_NAME | Database name |
+| DB_PORT | Database server port |
+| JWT_SECRET | Secure JWT signing secret |
+
+Generate a strong random JWT secret using:
+
+    node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+
+Store the generated value securely in the local .env file.
+
+Never commit actual credentials or JWT secrets.
+
+### Step 3: Install Dependencies
+
+    npm ci
+
+### Step 4: Start the Backend
+
+    npm start
+
+### Step 5: Verify Server Availability
+
+Open:
+
+    http://localhost:5000/api/health
+
+The server should return a successful health response.
+
+The health endpoint confirms server availability.
+A successful registration or login request also verifies
+database connectivity.
+
+## 3. Database Tables
+
+### Users Table
+
+Stores registered user accounts.
+
+| Column | Data Type | Constraints |
+|---|---|---|
+| id | INT | Primary key, auto increment |
+| name | VARCHAR(100) | NOT NULL |
+| email | VARCHAR(150) | NOT NULL, UNIQUE |
+| password | VARCHAR(255) | NOT NULL |
+| created_at | TIMESTAMP | Automatic creation time |
+| updated_at | TIMESTAMP | Automatic update time |
+
+Passwords are hashed using bcrypt before storage.
+
+### Notes Table
+
+Stores private notes associated with registered users.
+
+| Column | Data Type | Constraints |
+|---|---|---|
+| id | INT | Primary key, auto increment |
+| user_id | INT | Foreign key, NOT NULL |
+| title | VARCHAR(255) | NOT NULL |
+| content | LONGTEXT | Nullable |
+| created_at | TIMESTAMP | Automatic creation time |
+| updated_at | TIMESTAMP | Automatic update time |
+
+LONGTEXT supports storing formatted note content.
+
+## 4. Database Relationship
+
+The users and notes tables have a one-to-many relationship.
+
+    users (1) -------- (Many) notes
+      id  <---------------- user_id
+
+- One user can have multiple notes.
+- Each note belongs to exactly one user.
+- The notes.user_id column references users.id.
+- ON DELETE CASCADE removes associated notes when a
+  user account is deleted.
+
+## 5. Security Measures
+
+- Password hashing using bcrypt.
+- Unique email constraint.
+- Parameterized SQL queries to prevent SQL injection.
+- JWT-based authentication.
+- User-specific authorization for note operations.
+- Database credentials stored in environment variables.
+- Sensitive information excluded from activity logs.
+- Sanitized database exception logging.
+- Foreign key constraints for referential integrity.
+
+## 6. Backend Architecture
+
+Database operations follow a layered architecture:
+
+    Routes
+      |
+    Controllers
+      |
+    Services
+      |
+    Models
+      |
+    MySQL Database
+
+Controllers handle HTTP requests and responses.
+Services handle business logic and validation.
+Models execute database queries.
+
+The database connection pool is configured in:
+
+    src/config/database.js
+
+User-related queries are implemented in:
+
+    src/models/userModel.js
+
+Note-related queries are implemented in:
+
+    src/models/noteModel.js
+
+## 7. Database Schema Maintenance
+
+The schema.sql file supports initial database creation.
+
+It does not automatically migrate existing tables when
+their definitions change.
+
+Future schema changes should be documented and applied
+using appropriate database migrations.
+
+Existing application data should be backed up before
+performing database structure changes.

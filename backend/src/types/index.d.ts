@@ -55,7 +55,7 @@ export interface NoteRow extends RowDataPacket {
     id: number;
     user_id: number;
     title: string;
-    content: string;
+    content: string | null;
     created_at: Date;
     updated_at: Date;
 }

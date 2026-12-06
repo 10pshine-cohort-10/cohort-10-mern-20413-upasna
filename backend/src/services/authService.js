@@ -8,6 +8,9 @@ const { jwtSecret } = require('../config/jwt');
 /** @typedef {import('../types').LoginBody} LoginBody */
 /** @typedef {import('../types').PublicUser} PublicUser */
 
+const MAX_NAME_LENGTH = 100;
+const MAX_EMAIL_LENGTH = 150;
+
 /**
  * @typedef {(
  *     { kind: 'invalid', message: string } |
@@ -51,6 +54,22 @@ const registerUser = async (body) => {
             return {
                 kind: 'invalid',
                 message: 'Name cannot be empty.'
+            };
+        }
+
+        // Match the database name column limit
+        if (Array.from(cleanName).length > MAX_NAME_LENGTH) {
+            return {
+                kind: 'invalid',
+                message: 'Name must not exceed 100 characters.'
+            };
+        }
+
+        // Match the database email column limit
+        if (Array.from(cleanEmail).length > MAX_EMAIL_LENGTH) {
+            return {
+                kind: 'invalid',
+                message: 'Email must not exceed 150 characters.'
             };
         }
 
@@ -102,7 +121,6 @@ const registerUser = async (body) => {
         };
 
     } catch (error) {
-        // Preserve existing model-level exception details
         if (error instanceof Error) {
             throw error;
         }
@@ -138,6 +156,14 @@ const loginUser = async (body) => {
             return {
                 kind: 'invalid',
                 message: 'Email and password are required.'
+            };
+        }
+
+        // Reject email values exceeding the database limit
+        if (Array.from(cleanEmail).length > MAX_EMAIL_LENGTH) {
+            return {
+                kind: 'invalid',
+                message: 'Email must not exceed 150 characters.'
             };
         }
 
@@ -193,7 +219,6 @@ const loginUser = async (body) => {
         };
 
     } catch (error) {
-        // Preserve existing model-level exception details
         if (error instanceof Error) {
             throw error;
         }

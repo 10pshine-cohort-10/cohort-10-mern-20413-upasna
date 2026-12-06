@@ -5,6 +5,8 @@ const noteModel = require('../models/noteModel');
 /** @typedef {import('../types').NoteRow} NoteRow */
 /** @typedef {import('../types').CreatedNote} CreatedNote */
 
+const MAX_TITLE_LENGTH = 255;
+
 /**
  * @typedef {(
  *     { kind: 'invalid', message: string } |
@@ -27,6 +29,16 @@ const validateNote = (body) => {
         };
     }
 
+    const cleanTitle = title.trim();
+
+    // Match the database title column limit
+    if (Array.from(cleanTitle).length > MAX_TITLE_LENGTH) {
+        return {
+            kind: 'invalid',
+            message: 'Note title must not exceed 255 characters.'
+        };
+    }
+
     if (content !== undefined && typeof content !== 'string') {
         return {
             kind: 'invalid',
@@ -36,7 +48,7 @@ const validateNote = (body) => {
 
     return {
         kind: 'success',
-        title: title.trim(),
+        title: cleanTitle,
         content: content || ''
     };
 };
