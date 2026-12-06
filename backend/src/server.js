@@ -19,11 +19,98 @@ const logger = pino({
         paths: [
             'req.headers.authorization',
             'req.headers.cookie',
-            'res.headers["set-cookie"]'
+            'req.headers["x-api-key"]',
+            'res.headers["set-cookie"]',
+            'req.query',
+            'req.url'
         ],
         censor: '[REDACTED]'
     }
 });
+
+// Known safe application error messages
+const safeErrorMessages = new Set([
+    'Failed to find user by email.',
+    'Failed to create user.',
+    'Failed to create note.',
+    'Failed to retrieve user notes.',
+    'Failed to retrieve note.',
+    'Failed to update note.',
+    'Failed to delete note.'
+]);
+
+// Known database error codes
+const safeDatabaseCodes = new Set([
+    'ER_DUP_ENTRY',
+    'ER_ACCESS_DENIED_ERROR',
+    'ER_BAD_DB_ERROR',
+    'ER_NO_SUCH_TABLE',
+    'ER_BAD_FIELD_ERROR',
+    'ER_DATA_TOO_LONG',
+    'ER_LOCK_DEADLOCK',
+    'ER_LOCK_WAIT_TIMEOUT',
+    'ER_NO_REFERENCED_ROW_2',
+    'ECONNREFUSED',
+    'ECONNRESET',
+    'ETIMEDOUT',
+    'PROTOCOL_CONNECTION_LOST'
+]);
+
+/**
+ * Extract sanitized exception information.
+ * @param {unknown} error
+ */
+const sanitizeException = (error) => {
+    if (!(error instanceof Error)) {
+        return {
+            message: 'Unrecognized exception.'
+        };
+    }
+
+    const message = safeErrorMessages.has(error.message)
+        ? error.message
+        : 'Internal operation failed.';
+
+    const code =
+        'code' in error &&
+        typeof error.code === 'string' &&
+        safeDatabaseCodes.has(error.code)
+            ? error.code
+            : undefined;
+
+    const errno =
+        'errno' in error &&
+        typeof error.errno === 'number' &&
+        Number.isInteger(error.errno)
+            ? error.errno
+            : undefined;
+
+    // Retain known application stack locations only.
+    // Exclude raw messages and absolute filesystem paths.
+    const stackFrames = [];
+
+    for (const line of (error.stack || '').split('\n')) {
+        const match = line.trim().match(
+            /[\\/]src[\\/](models[\\/](?:userModel|noteModel)\.js|controllers[\\/](?:authController|noteController)\.js|middleware[\\/]authMiddleware\.js|config[\\/](?:database|jwt)\.js|server\.js):(\d+):(\d+)\)?$/
+        );
+
+        if (match) {
+            stackFrames.push(
+                'src/' +
+                match[1].replace(/\\/g, '/') +
+                ':' + match[2] +
+                ':' + match[3]
+            );
+        }
+    }
+
+    return {
+        message,
+        code,
+        errno,
+        stackFrames
+    };
+};
 
 // Application middleware
 app.use(pinoHttp({ logger }));
@@ -89,16 +176,22 @@ const errorHandler = (err, req, res, next) => {
             ? details.type
             : undefined;
 
-    const errorName =
-        'name' in details && typeof details.name === 'string'
-            ? details.name
-            : 'Error';
-
     const requestLogger = req.log || logger;
 
+    // Log sanitized exception information
     requestLogger.error({
-        errorType: errorType || errorName,
-        statusCode
+        method: req.method,
+        path: req.path,
+        statusCode,
+        errorType:
+            errorType === 'entity.parse.failed'
+                ? errorType
+                : 'RequestError',
+        exception: sanitizeException(err),
+        cause:
+            err instanceof Error && err.cause !== undefined
+                ? sanitizeException(err.cause)
+                : undefined
     }, 'Request failed');
 
     if (res.headersSent) {
