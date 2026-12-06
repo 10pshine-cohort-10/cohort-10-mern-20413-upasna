@@ -1,0 +1,423 @@
+
+import { expect } from 'chai';
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+
+const db = require('../../src/config/database');
+const noteModel = require('../../src/models/noteModel');
+
+describe('Note Model Unit Tests', function () {
+
+    const originalExecute = db.execute;
+
+    const userId = 1;
+    const noteId = '10';
+
+    const testNote = {
+        id: 10,
+        user_id: userId,
+        title: 'Test Note',
+        content: '<p>Test content</p>',
+        created_at: new Date(),
+        updated_at: new Date()
+    };
+
+    beforeEach(function () {
+        // Prevent unexpected real database operations
+        db.execute = async () => {
+            throw new Error('Unexpected database query');
+        };
+    });
+
+    afterEach(function () {
+        // Restore the actual database method
+        db.execute = originalExecute;
+    });
+
+    describe('createNote()', function () {
+
+        it('should insert a note using parameterized SQL', async function () {
+            db.execute = async (sql, parameters) => {
+                expect(sql).to.match(/INSERT INTO\s+notes/i);
+
+                expect(sql).to.match(
+                    /VALUES\s*\(\s*\?\s*,\s*\?\s*,\s*\?\s*\)/i
+                );
+
+                expect(parameters).to.deep.equal([
+                    userId,
+                    testNote.title,
+                    testNote.content
+                ]);
+
+                return [{
+                    insertId: 10,
+                    affectedRows: 1
+                }, []];
+            };
+
+            const result = await noteModel.createNote(
+                userId,
+                testNote.title,
+                testNote.content
+            );
+
+            expect(result).to.deep.equal({
+                id: 10,
+                user_id: userId,
+                title: testNote.title,
+                content: testNote.content
+            });
+        });
+
+        it('should preserve formatted note content', async function () {
+            const content = '<p><strong>Formatted text</strong></p>';
+
+            db.execute = async (sql, parameters) => {
+                expect(parameters[2]).to.equal(content);
+
+                return [{ insertId: 10 }, []];
+            };
+
+            const result = await noteModel.createNote(
+                userId,
+                testNote.title,
+                content
+            );
+
+            expect(result.content).to.equal(content);
+        });
+
+        it('should wrap creation exceptions and preserve their cause', async function () {
+            const databaseError = new Error(
+                'Simulated insertion failure'
+            );
+
+            db.execute = async () => {
+                throw databaseError;
+            };
+
+            await assert.rejects(
+                noteModel.createNote(
+                    userId,
+                    testNote.title,
+                    testNote.content
+                ),
+                error => {
+                    expect(error.message).to.equal(
+                        'Failed to create note.'
+                    );
+
+                    expect(error.cause).to.equal(databaseError);
+
+                    return true;
+                }
+            );
+        });
+    });
+
+    describe('getNotesByUser()', function () {
+
+        it('should retrieve only notes belonging to the requested user', async function () {
+            db.execute = async (sql, parameters) => {
+                expect(sql).to.match(/SELECT/i);
+                expect(sql).to.match(/FROM\s+notes/i);
+
+                expect(sql).to.match(
+                    /WHERE\s+user_id\s*=\s*\?/i
+                );
+
+                expect(parameters).to.deep.equal([userId]);
+
+                return [[testNote], []];
+            };
+
+            const result = await noteModel.getNotesByUser(userId);
+
+            expect(result).to.deep.equal([testNote]);
+        });
+
+        it('should request notes in descending modification order', async function () {
+            db.execute = async (sql) => {
+                expect(sql).to.match(
+                    /ORDER BY\s+updated_at\s+DESC/i
+                );
+
+                return [[testNote], []];
+            };
+
+            await noteModel.getNotesByUser(userId);
+        });
+
+        it('should return an empty array when no notes exist', async function () {
+            db.execute = async () => [[], []];
+
+            const result = await noteModel.getNotesByUser(userId);
+
+            expect(result).to.deep.equal([]);
+        });
+
+        it('should wrap listing exceptions and preserve their cause', async function () {
+            const databaseError = new Error(
+                'Simulated listing failure'
+            );
+
+            db.execute = async () => {
+                throw databaseError;
+            };
+
+            await assert.rejects(
+                noteModel.getNotesByUser(userId),
+                error => {
+                    expect(error.message).to.equal(
+                        'Failed to retrieve user notes.'
+                    );
+
+                    expect(error.cause).to.equal(databaseError);
+
+                    return true;
+                }
+            );
+        });
+    });
+
+    describe('getNoteById()', function () {
+
+        it('should retrieve a note using both note ID and owner ID', async function () {
+            db.execute = async (sql, parameters) => {
+                expect(sql).to.match(/FROM\s+notes/i);
+
+                expect(sql).to.match(
+                    /WHERE\s+id\s*=\s*\?\s+AND\s+user_id\s*=\s*\?/i
+                );
+
+                expect(parameters).to.deep.equal([
+                    noteId,
+                    userId
+                ]);
+
+                return [[testNote], []];
+            };
+
+            const result = await noteModel.getNoteById(
+                noteId,
+                userId
+            );
+
+            expect(result).to.deep.equal(testNote);
+        });
+
+        it('should return undefined when a note is missing or not owned', async function () {
+            db.execute = async () => [[], []];
+
+            const result = await noteModel.getNoteById(
+                noteId,
+                2
+            );
+
+            expect(result).to.equal(undefined);
+        });
+
+        it('should preserve nullable content returned by the database', async function () {
+            const nullableNote = {
+                ...testNote,
+                content: null
+            };
+
+            db.execute = async () => [[nullableNote], []];
+
+            const result = await noteModel.getNoteById(
+                noteId,
+                userId
+            );
+
+            expect(result.content).to.equal(null);
+        });
+
+        it('should parameterize suspicious note ID values', async function () {
+            const suspiciousId = "10 OR 1=1";
+
+            db.execute = async (sql, parameters) => {
+                expect(sql).not.to.include(suspiciousId);
+
+                expect(parameters).to.deep.equal([
+                    suspiciousId,
+                    userId
+                ]);
+
+                return [[], []];
+            };
+
+            await noteModel.getNoteById(
+                suspiciousId,
+                userId
+            );
+        });
+
+        it('should wrap retrieval exceptions and preserve their cause', async function () {
+            const databaseError = new Error(
+                'Simulated retrieval failure'
+            );
+
+            db.execute = async () => {
+                throw databaseError;
+            };
+
+            await assert.rejects(
+                noteModel.getNoteById(noteId, userId),
+                error => {
+                    expect(error.message).to.equal(
+                        'Failed to retrieve note.'
+                    );
+
+                    expect(error.cause).to.equal(databaseError);
+
+                    return true;
+                }
+            );
+        });
+    });
+
+    describe('updateNote()', function () {
+
+        it('should update a note using parameterized values and ownership conditions', async function () {
+            db.execute = async (sql, parameters) => {
+                expect(sql).to.match(/UPDATE\s+notes/i);
+
+                expect(sql).to.match(
+                    /SET\s+title\s*=\s*\?\s*,\s*content\s*=\s*\?/i
+                );
+
+                expect(sql).to.match(
+                    /WHERE\s+id\s*=\s*\?\s+AND\s+user_id\s*=\s*\?/i
+                );
+
+                expect(parameters).to.deep.equal([
+                    'Updated Note',
+                    '<p>Updated</p>',
+                    noteId,
+                    userId
+                ]);
+
+                return [{ affectedRows: 1 }, []];
+            };
+
+            const result = await noteModel.updateNote(
+                noteId,
+                userId,
+                'Updated Note',
+                '<p>Updated</p>'
+            );
+
+            expect(result).to.equal(true);
+        });
+
+        it('should return false when no note is updated', async function () {
+            db.execute = async () => [{
+                affectedRows: 0
+            }, []];
+
+            const result = await noteModel.updateNote(
+                noteId,
+                userId,
+                'Updated Note',
+                'Updated content'
+            );
+
+            expect(result).to.equal(false);
+        });
+
+        it('should wrap update exceptions and preserve their cause', async function () {
+            const databaseError = new Error(
+                'Simulated update failure'
+            );
+
+            db.execute = async () => {
+                throw databaseError;
+            };
+
+            await assert.rejects(
+                noteModel.updateNote(
+                    noteId,
+                    userId,
+                    testNote.title,
+                    testNote.content
+                ),
+                error => {
+                    expect(error.message).to.equal(
+                        'Failed to update note.'
+                    );
+
+                    expect(error.cause).to.equal(databaseError);
+
+                    return true;
+                }
+            );
+        });
+    });
+
+    describe('deleteNote()', function () {
+
+        it('should delete a note using both note ID and owner ID', async function () {
+            db.execute = async (sql, parameters) => {
+                expect(sql).to.match(/DELETE FROM\s+notes/i);
+
+                expect(sql).to.match(
+                    /WHERE\s+id\s*=\s*\?\s+AND\s+user_id\s*=\s*\?/i
+                );
+
+                expect(parameters).to.deep.equal([
+                    noteId,
+                    userId
+                ]);
+
+                return [{ affectedRows: 1 }, []];
+            };
+
+            const result = await noteModel.deleteNote(
+                noteId,
+                userId
+            );
+
+            expect(result).to.equal(true);
+        });
+
+        it('should return false when no note is deleted', async function () {
+            db.execute = async () => [{
+                affectedRows: 0
+            }, []];
+
+            const result = await noteModel.deleteNote(
+                noteId,
+                userId
+            );
+
+            expect(result).to.equal(false);
+        });
+
+        it('should wrap deletion exceptions and preserve their cause', async function () {
+            const databaseError = new Error(
+                'Simulated deletion failure'
+            );
+
+            db.execute = async () => {
+                throw databaseError;
+            };
+
+            await assert.rejects(
+                noteModel.deleteNote(noteId, userId),
+                error => {
+                    expect(error.message).to.equal(
+                        'Failed to delete note.'
+                    );
+
+                    expect(error.cause).to.equal(databaseError);
+
+                    return true;
+                }
+            );
+        });
+    });
+});

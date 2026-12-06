@@ -7,7 +7,9 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "mocha",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:unit": "mocha --no-config tests/controllers/*.test.mjs tests/services/*.test.mjs tests/models/*.test.mjs tests/middleware/*.test.mjs",
+    "test:integration": "mocha --no-config tests/integration/api.test.mjs"
   },
   "keywords": [
     "10pearls",
