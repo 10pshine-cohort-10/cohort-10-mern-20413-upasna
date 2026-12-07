@@ -1,75 +1,99 @@
-# React + TypeScript + Vite
+# Notes App Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A React and TypeScript frontend for managing personal notes.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- User registration, login and logout
+- Protected routes and session management
+- Create, view, edit and delete notes
+- Rich text editing with Tiptap
+- Sanitized note previews
+- Responsive dashboard
+- Loading and error handling
 
-## React Compiler
+## Technologies
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- React
+- TypeScript
+- Vite
+- Axios
+- React Router
+- Tiptap
+- DOMPurify
+- Jest and React Testing Library
 
-## Expanding the ESLint configuration
+## Setup
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Install the dependencies:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm ci
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Copy `.env.example` to `.env` if you need to configure
+a different backend URL.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+The default API URL is:
 
 ```
+http://localhost:5000/api
+```
+
+Make sure the backend server and MySQL database are running.
+
+Start the frontend:
+
+```bash
+npm run dev
+```
+
+Open the local URL displayed in the terminal.
+The default frontend URL is http://localhost:5173.
+
+## Testing
+
+Run the automated tests:
+
+```bash
+npm test -- --runInBand
+```
+
+Generate a coverage report:
+
+```bash
+npm run test:coverage -- --runInBand
+```
+
+## Code Quality
+
+Run ESLint:
+
+```bash
+npm run lint
+```
+
+Check TypeScript and create a production build:
+
+```bash
+npm run build
+```
+
+ESLint checks TypeScript and React source and test files.
+Generated coverage files, build output and dependencies
+are excluded.
+
+## Project Structure
+
+- `src/components` - Reusable UI components
+- `src/context` - Authentication state
+- `src/hooks` - Custom React hooks
+- `src/pages` - Application pages
+- `src/services` - Backend API integration
+- `src/styles` - Application styling
+- `src/types` - TypeScript interfaces
+- `src/utils` - Content sanitization utilities
+- `tests` - Automated frontend tests
+
+Private environment files, dependencies, coverage reports
+and build output should not be committed to Git.

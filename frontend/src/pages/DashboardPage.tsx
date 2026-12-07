@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import axios from 'axios';
 
 import {
@@ -32,7 +32,27 @@ import type { Note, NoteInput } from '../types';
 import '../styles/dashboard.css';
 
 export function DashboardPage() {
+    const { user, token } = useAuth();
+
+    return (
+        <DashboardSession
+            key={JSON.stringify([user?.id, token])}
+        />
+    );
+}
+
+function DashboardSession() {
     const { user, token, logout } = useAuth();
+
+    const sessionActive = useRef(false);
+
+    useLayoutEffect(() => {
+        sessionActive.current = true;
+
+        return () => {
+            sessionActive.current = false;
+        };
+    }, []);
 
     const [notes, setNotes] = useState<Note[]>([]);
     const [loading, setLoading] = useState(true);
@@ -59,13 +79,13 @@ export function DashboardPage() {
             try {
                 const response = await getAllNotes(token);
 
-                if (active) {
+                if (active && sessionActive.current) {
                     setNotes(response.notes);
                     setError('');
                 }
 
             } catch (error) {
-                if (!active) {
+                if (!active || !sessionActive.current) {
                     return;
                 }
 
@@ -80,7 +100,7 @@ export function DashboardPage() {
                 setError(getApiErrorMessage(error));
 
             } finally {
-                if (active) {
+                if (active && sessionActive.current) {
                     setLoading(false);
                 }
             }
@@ -138,10 +158,18 @@ export function DashboardPage() {
                 await createNote(input, token);
             }
 
+            if (!sessionActive.current) {
+                return;
+            }
+
             closeNoteForm();
             refreshNotes();
 
         } catch (error) {
+            if (!sessionActive.current) {
+                return;
+            }
+
             if (
                 axios.isAxiosError(error) &&
                 error.response?.status === 401
@@ -188,9 +216,17 @@ export function DashboardPage() {
         try {
             await deleteNote(note.id, token);
 
+            if (!sessionActive.current) {
+                return;
+            }
+
             refreshNotes();
 
         } catch (error) {
+            if (!sessionActive.current) {
+                return;
+            }
+
             if (
                 axios.isAxiosError(error) &&
                 error.response?.status === 401
@@ -202,7 +238,9 @@ export function DashboardPage() {
             setActionError(getApiErrorMessage(error));
 
         } finally {
-            setDeletingId(null);
+            if (sessionActive.current) {
+                setDeletingId(null);
+            }
         }
     }
 

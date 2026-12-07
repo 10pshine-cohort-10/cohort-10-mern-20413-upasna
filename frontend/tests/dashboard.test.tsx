@@ -11,7 +11,8 @@ import {
 import {
     render,
     screen,
-    waitFor
+    waitFor,
+    act
 } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
@@ -492,3 +493,142 @@ describe('Dashboard and notes functionality', () => {
     });
 
 });
+
+describe.each(['create', 'update', 'delete'] as const)(
+    'Dashboard session safety: %s',
+    (operation) => {
+
+        test.each([true, false])(
+            'handles delayed 401 correctly (session changed: %s)',
+            async (sessionChanged) => {
+
+                const user = userEvent.setup();
+
+                let rejectRequest!: (reason: unknown) => void;
+
+                const pending = new Promise<never>(
+                    (_, reject) => {
+                        rejectRequest = reject;
+                    }
+                );
+
+                if (operation === 'create') {
+                    mockedCreate.mockReturnValueOnce(pending);
+                } else if (operation === 'update') {
+                    mockedUpdate.mockReturnValueOnce(pending);
+                } else {
+                    mockedDelete.mockReturnValueOnce(pending);
+                }
+
+                const { rerender } = render(<DashboardPage />);
+
+                await screen.findByRole('heading', {
+                    name: 'Test Note'
+                });
+
+                if (operation === 'create') {
+                    await user.click(
+                        screen.getByRole('button', {
+                            name: 'New Note'
+                        })
+                    );
+
+                    await user.type(
+                        screen.getByLabelText('Note title'),
+                        'Pending Note'
+                    );
+
+                    await user.click(
+                        screen.getByRole('button', {
+                            name: 'Save Note'
+                        })
+                    );
+
+                    expect(mockedCreate).toHaveBeenCalledTimes(1);
+
+                } else if (operation === 'update') {
+
+                    await user.click(
+                        screen.getByRole('button', {
+                            name: 'Edit Test Note'
+                        })
+                    );
+
+                    await user.click(
+                        screen.getByRole('button', {
+                            name: 'Update Note'
+                        })
+                    );
+
+                    expect(mockedUpdate).toHaveBeenCalledTimes(1);
+
+                } else {
+
+                    jest.spyOn(window, 'confirm')
+                        .mockReturnValue(true);
+
+                    await user.click(
+                        screen.getByRole('button', {
+                            name: 'Delete Test Note'
+                        })
+                    );
+
+                    expect(mockedDelete).toHaveBeenCalledTimes(1);
+                }
+
+                if (sessionChanged) {
+                    mockedAuth.mockReturnValue({
+                        user: {
+                            id: 2,
+                            name: 'Second User',
+                            email: 'second@example.com'
+                        },
+                        token: 'second-user-token',
+                        isAuthenticated: true,
+                        login: jest.fn<() => Promise<void>>(),
+                        logout: mockedLogout
+                    });
+
+                    mockedGetNotes.mockResolvedValue(
+                        notesResponse([{
+                            ...testNote,
+                            id: 2,
+                            user_id: 2,
+                            title: 'Second User Note'
+                        }])
+                    );
+
+                    rerender(<DashboardPage />);
+
+                    await screen.findByRole('heading', {
+                        name: 'Second User Note'
+                    });
+                }
+
+                await act(async () => {
+                    rejectRequest({
+                        isAxiosError: true,
+                        response: {
+                            status: 401
+                        }
+                    });
+
+                    await pending.catch(() => undefined);
+                });
+
+                if (sessionChanged) {
+                    expect(mockedLogout).not.toHaveBeenCalled();
+
+                    expect(
+                        screen.getByRole('heading', {
+                            name: 'Second User Note'
+                        })
+                    ).toBeInTheDocument();
+
+                } else {
+                    expect(mockedLogout).toHaveBeenCalledTimes(1);
+                }
+            }
+        );
+    }
+);

@@ -58,6 +58,7 @@ export function RichTextEditor({
     const editor = useEditor({
         extensions,
         content: initialHtml,
+        parseOptions: { preserveWhitespace: 'full' },
         editable: !disabled,
 
         editorProps: {

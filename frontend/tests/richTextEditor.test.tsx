@@ -280,3 +280,38 @@ describe('Rich text editor', () => {
     });
 
 });
+
+test('preserves repeated spaces in existing notes', async () => {
+    const onChange = jest.fn<(content: string) => void>();
+
+    render(
+        <RichTextEditor
+            initialContent="a  b"
+            onChange={onChange}
+        />
+    );
+
+    const editor = await screen.findByRole('textbox', {
+        name: 'Note content'
+    });
+
+    expect(editor.textContent).toBe('a  b');
+
+    fireEvent.click(
+        screen.getByRole('button', {
+            name: 'Heading 1',
+            exact: true
+        })
+    );
+
+    await waitFor(() => {
+        expect(editor.querySelector('h1')).not.toBeNull();
+    });
+
+    expect(editor.textContent).toBe('a  b');
+    expect(onChange).toHaveBeenCalled();
+
+    const savedContent = onChange.mock.lastCall?.[0] ?? '';
+
+    expect(getNoteHtml(savedContent)).toContain('a  b');
+});
