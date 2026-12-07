@@ -1,12 +1,22 @@
-
 import { expect } from 'chai';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
 const require = createRequire(import.meta.url);
 
+/** @type {typeof import('../../src/services/noteService.js')} */
 const noteService = require('../../src/services/noteService');
+/** @type {typeof import('../../src/models/noteModel.js')} */
 const noteModel = require('../../src/models/noteModel');
+
+/**
+ * Adapt a checked plain-object fixture to the MySQL row contract.
+ * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'created_at' | 'updated_at'>} row
+ * @returns {import('../../src/types/index.js').NoteRow}
+ */
+function asNoteRow(row) {
+    return /** @type {import('../../src/types/index.js').NoteRow} */ (/** @type {unknown} */ (row));
+}
 
 describe('Note Service Unit Tests', function () {
 
@@ -26,17 +36,17 @@ describe('Note Service Unit Tests', function () {
         content: '<p>Test content</p>'
     };
 
-    const existingNote = {
+    const existingNote = asNoteRow({
         id: 10,
         user_id: userId,
         ...validNote,
         created_at: new Date(),
         updated_at: new Date()
-    };
+    });
 
     beforeEach(function () {
         // Prevent unexpected real database operations
-        for (const method of Object.keys(originalMethods)) {
+        for (const method of /** @type {(keyof typeof originalMethods)[]} */ (Object.keys(originalMethods))) {
             noteModel[method] = async () => {
                 throw new Error(
                     'Unexpected database operation: ' + method
@@ -84,7 +94,7 @@ describe('Note Service Unit Tests', function () {
                 title: 'a'.repeat(256)
             });
 
-            expect(result.kind).to.equal('invalid');
+            assert.ok(result.kind === 'invalid');
             expect(result.message).to.equal(
                 'Note title must not exceed 255 characters.'
             );
@@ -127,7 +137,7 @@ describe('Note Service Unit Tests', function () {
                 content: validNote.content
             });
 
-            expect(result.kind).to.equal('success');
+            assert.ok(result.kind === 'success');
             expect(result.note.title).to.equal('Test Note');
             expect(result.note.user_id).to.equal(userId);
         });
@@ -148,7 +158,7 @@ describe('Note Service Unit Tests', function () {
                 title: 'Empty Content Note'
             });
 
-            expect(result.kind).to.equal('success');
+            assert.ok(result.kind === 'success');
             expect(result.note.content).to.equal('');
         });
 
@@ -166,7 +176,7 @@ describe('Note Service Unit Tests', function () {
                 title
             });
 
-            expect(result.kind).to.equal('success');
+            assert.ok(result.kind === 'success');
             expect(result.note.title).to.equal(title);
         });
 
@@ -184,7 +194,7 @@ describe('Note Service Unit Tests', function () {
                 title
             });
 
-            expect(result.kind).to.equal('success');
+            assert.ok(result.kind === 'success');
             expect(result.note.title).to.equal(title);
         });
 
@@ -257,7 +267,7 @@ describe('Note Service Unit Tests', function () {
                 userId
             );
 
-            expect(result.kind).to.equal('success');
+            assert.ok(result.kind === 'success');
             expect(result.note).to.deep.equal(existingNote);
         });
 
@@ -269,12 +279,12 @@ describe('Note Service Unit Tests', function () {
                 userId
             );
 
-            expect(result.kind).to.equal('notFound');
+            assert.ok(result.kind === 'notFound');
             expect(result.message).to.equal('Note not found.');
         });
 
         it('should preserve nullable database content', async function () {
-            noteModel.getNoteById = async () => ({
+            noteModel.getNoteById = async () => asNoteRow({
                 ...existingNote,
                 content: null
             });
@@ -284,7 +294,7 @@ describe('Note Service Unit Tests', function () {
                 userId
             );
 
-            expect(result.kind).to.equal('success');
+            assert.ok(result.kind === 'success');
             expect(result.note.content).to.equal(null);
         });
 

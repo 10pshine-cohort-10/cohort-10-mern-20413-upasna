@@ -22,7 +22,7 @@ function createContext(id) {
     /** @type {Record<string, unknown>[]} */
     const logs = [];
 
-    const req = /** @type {import('express').Request<import('../../src/types').NoteParams, {}, import('../../src/types').NoteBody>} */ (
+    const req = /** @type {import('express').Request<import('../../src/types/index.js').NoteParams, {}, import('../../src/types/index.js').NoteBody>} */ (
         /** @type {unknown} */ ({
             user: { id: 1, email: 'test@example.com' },
             params: { id },
@@ -90,12 +90,14 @@ describe('Note ID regression checks', function () {
         it(`uses the validated ID for ${method} and its activity log`, async function () {
             const original = noteService[method];
             let calls = 0;
-            noteService[method] = async (id, userId) => {
+            /** @type {typeof noteService.removeNote} */
+            const replacement = async (id, userId) => {
                 calls++;
                 assert.equal(id, '10');
                 assert.equal(userId, 1);
                 return { kind: 'success' };
             };
+            noteService[method] = replacement;
 
             try {
                 const context = createContext('10');

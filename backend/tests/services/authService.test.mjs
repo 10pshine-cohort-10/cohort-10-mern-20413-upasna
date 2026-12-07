@@ -1,4 +1,3 @@
-
 import { expect } from 'chai';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -8,12 +7,27 @@ const require = createRequire(import.meta.url);
 // Test-only fallback when no JWT secret is configured
 process.env.JWT_SECRET ||= 'unit-test-secret-not-for-production';
 
+/** @type {typeof import('bcryptjs')} */
 const bcrypt = require('bcryptjs');
+/** @type {typeof import('jsonwebtoken')} */
 const jwt = require('jsonwebtoken');
 
+/** @type {typeof import('../../src/services/authService.js')} */
 const authService = require('../../src/services/authService');
+/** @type {typeof import('../../src/models/userModel.js')} */
 const userModel = require('../../src/models/userModel');
-const { jwtSecret } = require('../../src/config/jwt');
+/** @type {typeof import('../../src/config/jwt.js')} */
+const jwtConfig = require('../../src/config/jwt');
+const { jwtSecret } = jwtConfig;
+
+/**
+ * Adapt a checked plain-object fixture to the MySQL row contract.
+ * @param {Pick<import('../../src/types/index.js').UserRow, 'id' | 'name' | 'email' | 'password'>} row
+ * @returns {import('../../src/types/index.js').UserRow}
+ */
+function asUserRow(row) {
+    return /** @type {import('../../src/types/index.js').UserRow} */ (/** @type {unknown} */ (row));
+}
 
 describe('Authentication Service Unit Tests', function () {
 
@@ -60,7 +74,7 @@ describe('Authentication Service Unit Tests', function () {
                 name: '   '
             });
 
-            expect(result.kind).to.equal('invalid');
+            assert.ok(result.kind === 'invalid');
             expect(result.message).to.equal(
                 'Name cannot be empty.'
             );
@@ -121,7 +135,7 @@ describe('Authentication Service Unit Tests', function () {
         });
 
         it('should reject duplicate email addresses', async function () {
-            userModel.findUserByEmail = async () => ({
+            userModel.findUserByEmail = async () => asUserRow({
                 id: 1,
                 name: validUser.name,
                 email: validUser.email,
@@ -138,6 +152,7 @@ describe('Authentication Service Unit Tests', function () {
         it('should register a user with a hashed password', async function () {
             userModel.findUserByEmail = async () => undefined;
 
+            /** @type {string | undefined} */
             let storedPassword;
 
             userModel.createUser = async (
@@ -158,12 +173,13 @@ describe('Authentication Service Unit Tests', function () {
                 email: '  TEST@EXAMPLE.COM  '
             });
 
-            expect(result.kind).to.equal('success');
+            assert.ok(result.kind === 'success');
             expect(result.user.name).to.equal('Test User');
             expect(result.user.email).to.equal('test@example.com');
 
             expect(result.user).not.to.have.property('password');
 
+            assert.ok(typeof storedPassword === 'string');
             expect(storedPassword).not.to.equal(
                 validUser.password
             );
@@ -247,7 +263,7 @@ describe('Authentication Service Unit Tests', function () {
                 4
             );
 
-            userModel.findUserByEmail = async () => ({
+            userModel.findUserByEmail = async () => asUserRow({
                 id: 1,
                 name: validUser.name,
                 email: validUser.email,
@@ -268,7 +284,7 @@ describe('Authentication Service Unit Tests', function () {
                 4
             );
 
-            userModel.findUserByEmail = async () => ({
+            userModel.findUserByEmail = async () => asUserRow({
                 id: 1,
                 name: validUser.name,
                 email: validUser.email,
@@ -280,7 +296,7 @@ describe('Authentication Service Unit Tests', function () {
                 password: validUser.password
             });
 
-            expect(result.kind).to.equal('success');
+            assert.ok(result.kind === 'success');
             expect(result.token).to.be.a('string');
 
             const decoded = jwt.verify(
@@ -289,6 +305,7 @@ describe('Authentication Service Unit Tests', function () {
                 { algorithms: ['HS256'] }
             );
 
+            assert.ok(typeof decoded === 'object' && decoded !== null);
             expect(decoded.id).to.equal(1);
             expect(decoded.email).to.equal(validUser.email);
 

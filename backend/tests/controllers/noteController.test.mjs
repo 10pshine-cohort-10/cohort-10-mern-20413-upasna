@@ -1,26 +1,41 @@
-
 import { expect } from 'chai';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 
-const noteController = require(
-    '../../src/controllers/noteController'
-);
+/** @type {typeof import('../../src/controllers/noteController.js')} */
+const noteController = require('../../src/controllers/noteController');
 
-const noteService = require(
-    '../../src/services/noteService'
-);
+/** @type {typeof import('../../src/services/noteService.js')} */
+const noteService = require('../../src/services/noteService');
+
+/**
+ * Adapt a checked plain-object fixture to the MySQL row contract.
+ * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'created_at' | 'updated_at'>} row
+ * @returns {import('../../src/types/index.js').NoteRow}
+ */
+function asNoteRow(row) {
+    return /** @type {import('../../src/types/index.js').NoteRow} */ (/** @type {unknown} */ (row));
+}
 
 const testUser = {
     id: 1,
     email: 'test@example.com'
 };
 
-const testNote = {
+const testNote = asNoteRow({
     id: 10,
     user_id: 1,
     title: 'Test Note',
+    content: '<p>Test content</p>',
+    created_at: new Date('2026-01-01T00:00:00Z'),
+    updated_at: new Date('2026-01-01T00:00:00Z')
+});
+
+const createdNote = {
+    id: testNote.id,
+    user_id: testNote.user_id,
+    title: testNote.title,
     content: '<p>Test content</p>'
 };
 
@@ -31,7 +46,9 @@ const noteBody = {
 
 // Create mock Express request and response objects
 function createContext(authenticated = true) {
+    /** @type {Record<string, unknown>[]} */
     const logs = [];
+    /** @type {unknown[]} */
     const errors = [];
 
     const req = {
@@ -40,6 +57,7 @@ function createContext(authenticated = true) {
         body: { ...noteBody },
 
         log: {
+            /** @param {Record<string, unknown>} data @param {string} message */
             info(data, message) {
                 logs.push({
                     level: 'info',
@@ -48,6 +66,7 @@ function createContext(authenticated = true) {
                 });
             },
 
+            /** @param {Record<string, unknown>} data @param {string} message */
             warn(data, message) {
                 logs.push({
                     level: 'warn',
@@ -58,6 +77,7 @@ function createContext(authenticated = true) {
         }
     };
 
+    /** @type {import('../helpers/testDoubles.js').MockResponse} */
     const res = {
         statusCode: undefined,
         body: undefined,
@@ -73,6 +93,7 @@ function createContext(authenticated = true) {
         }
     };
 
+    /** @param {unknown} [error] */
     const next = (error) => {
         errors.push(error);
     };
@@ -81,10 +102,14 @@ function createContext(authenticated = true) {
 }
 
 // Execute a controller with the mock context
+/**
+ * @param {keyof typeof noteController} method
+ * @param {ReturnType<typeof createContext>} context
+ */
 async function executeController(method, context) {
     await noteController[method](
-        context.req,
-        context.res,
+        /** @type {import('express').Request<import('../../src/types/index.js').NoteParams & Record<string, string>, {}, import('../../src/types/index.js').NoteBody>} */ (/** @type {unknown} */ (context.req)),
+        /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
         context.next
     );
 }
@@ -101,7 +126,7 @@ describe('Note Controller Unit Tests', function () {
 
     beforeEach(function () {
         // Prevent unexpected real service operations
-        for (const method of Object.keys(originalMethods)) {
+        for (const method of /** @type {(keyof typeof originalMethods)[]} */ (Object.keys(originalMethods))) {
             noteService[method] = async () => {
                 throw new Error(
                     'Unexpected service operation: ' + method
@@ -117,7 +142,7 @@ describe('Note Controller Unit Tests', function () {
 
     describe('Authentication checks', function () {
 
-        for (const method of Object.keys(originalMethods)) {
+        for (const method of /** @type {(keyof typeof originalMethods)[]} */ (Object.keys(originalMethods))) {
 
             it('should reject unauthorized access to ' + method, async function () {
                 const context = createContext(false);
@@ -173,7 +198,7 @@ describe('Note Controller Unit Tests', function () {
 
                 return {
                     kind: 'success',
-                    note: testNote
+                    note: createdNote
                 };
             };
 
@@ -186,7 +211,7 @@ describe('Note Controller Unit Tests', function () {
             expect(context.res.body).to.deep.equal({
                 success: true,
                 message: 'Note created successfully!',
-                note: testNote
+                note: createdNote
             });
 
             expect(context.logs).to.deep.include({
@@ -450,7 +475,7 @@ describe('Note Controller Unit Tests', function () {
 
     describe('Exception handling', function () {
 
-        for (const method of Object.keys(originalMethods)) {
+        for (const method of /** @type {(keyof typeof originalMethods)[]} */ (Object.keys(originalMethods))) {
 
             it('should forward unexpected exceptions from ' + method, async function () {
                 const serviceError = new Error(
@@ -465,9 +490,8 @@ describe('Note Controller Unit Tests', function () {
 
                 await executeController(method, context);
 
-                expect(context.errors).to.deep.equal([
-                    serviceError
-                ]);
+                expect(context.errors).to.have.lengthOf(1);
+                expect(context.errors[0]).to.equal(serviceError);
 
                 expect(context.res.statusCode).to.equal(
                     undefined

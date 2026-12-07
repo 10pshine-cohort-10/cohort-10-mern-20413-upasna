@@ -1,11 +1,12 @@
-
 import { expect } from 'chai';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
 const require = createRequire(import.meta.url);
 
+/** @type {import('../helpers/testDoubles.js').DatabaseDouble<Pick<import('../../src/types/index.js').UserRow, 'id' | 'name' | 'email' | 'password'>>} */
 const db = require('../../src/config/database');
+/** @type {typeof import('../../src/models/userModel.js')} */
 const userModel = require('../../src/models/userModel');
 
 describe('User Model Unit Tests', function () {
@@ -94,6 +95,7 @@ describe('User Model Unit Tests', function () {
             await assert.rejects(
                 userModel.findUserByEmail(testUser.email),
                 error => {
+                    assert.ok(error instanceof Error);
                     expect(error.message).to.equal(
                         'Failed to find user by email.'
                     );
@@ -178,6 +180,7 @@ describe('User Model Unit Tests', function () {
                     testUser.password
                 ),
                 error => {
+                    assert.ok(error instanceof Error);
                     expect(error.message).to.equal(
                         'Failed to create user.'
                     );

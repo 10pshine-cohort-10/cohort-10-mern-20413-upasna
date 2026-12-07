@@ -1,0 +1,21 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "types": [
+            "node",
+            "mocha"
+        ]
+    },
+    "include": [
+        "src/**/*.js",
+        "src/**/*.d.ts",
+        "tests/controllers/*.test.mjs",
+        "tests/middleware/*.test.mjs",
+        "tests/models/*.test.mjs",
+        "tests/services/*.test.mjs",
+        "tests/helpers/*.d.ts"
+    ],
+    "exclude": [
+        "node_modules"
+    ]
+}

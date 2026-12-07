@@ -1,11 +1,12 @@
-
 import { expect } from 'chai';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
 const require = createRequire(import.meta.url);
 
+/** @type {import('../helpers/testDoubles.js').DatabaseDouble<Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'created_at' | 'updated_at'>>} */
 const db = require('../../src/config/database');
+/** @type {typeof import('../../src/models/noteModel.js')} */
 const noteModel = require('../../src/models/noteModel');
 
 describe('Note Model Unit Tests', function () {
@@ -106,6 +107,7 @@ describe('Note Model Unit Tests', function () {
                     testNote.content
                 ),
                 error => {
+                    assert.ok(error instanceof Error);
                     expect(error.message).to.equal(
                         'Failed to create note.'
                     );
@@ -171,6 +173,7 @@ describe('Note Model Unit Tests', function () {
             await assert.rejects(
                 noteModel.getNotesByUser(userId),
                 error => {
+                    assert.ok(error instanceof Error);
                     expect(error.message).to.equal(
                         'Failed to retrieve user notes.'
                     );
@@ -233,6 +236,7 @@ describe('Note Model Unit Tests', function () {
                 userId
             );
 
+            assert.ok(result);
             expect(result.content).to.equal(null);
         });
 
@@ -268,6 +272,7 @@ describe('Note Model Unit Tests', function () {
             await assert.rejects(
                 noteModel.getNoteById(noteId, userId),
                 error => {
+                    assert.ok(error instanceof Error);
                     expect(error.message).to.equal(
                         'Failed to retrieve note.'
                     );
@@ -346,6 +351,7 @@ describe('Note Model Unit Tests', function () {
                     testNote.content
                 ),
                 error => {
+                    assert.ok(error instanceof Error);
                     expect(error.message).to.equal(
                         'Failed to update note.'
                     );
@@ -409,6 +415,7 @@ describe('Note Model Unit Tests', function () {
             await assert.rejects(
                 noteModel.deleteNote(noteId, userId),
                 error => {
+                    assert.ok(error instanceof Error);
                     expect(error.message).to.equal(
                         'Failed to delete note.'
                     );

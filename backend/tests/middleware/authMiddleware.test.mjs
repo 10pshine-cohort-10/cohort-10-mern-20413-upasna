@@ -1,4 +1,3 @@
-
 import { expect } from 'chai';
 import { createRequire } from 'node:module';
 
@@ -6,18 +5,22 @@ const require = createRequire(import.meta.url);
 
 process.env.JWT_SECRET ||= 'unit-test-secret-not-for-production';
 
+/** @type {typeof import('jsonwebtoken')} */
 const jwt = require('jsonwebtoken');
 
-const authMiddleware = require(
-    '../../src/middleware/authMiddleware'
-);
+/** @type {typeof import('../../src/middleware/authMiddleware.js')} */
+const authMiddleware = require('../../src/middleware/authMiddleware');
 
-const { jwtSecret } = require('../../src/config/jwt');
+/** @type {typeof import('../../src/config/jwt.js')} */
+const jwtConfig = require('../../src/config/jwt');
+const { jwtSecret } = jwtConfig;
 
 // Create mock Express request and response objects
+/** @param {string} [authorization] */
 function createContext(authorization) {
     let nextCalled = 0;
 
+    /** @type {{headers: {authorization?: string}, user?: import('../../src/types/index.js').AuthenticatedUser}} */
     const req = {
         headers: {},
         user: undefined
@@ -27,6 +30,7 @@ function createContext(authorization) {
         req.headers.authorization = authorization;
     }
 
+    /** @type {import('../helpers/testDoubles.js').MockResponse} */
     const res = {
         statusCode: undefined,
         body: undefined,
@@ -55,6 +59,10 @@ function createContext(authorization) {
 }
 
 // Generate a test JWT
+/**
+ * @param {Record<string, unknown>} payload
+ * @param {import('jsonwebtoken').SignOptions} [options]
+ */
 function generateToken(payload, options = {}) {
     return jwt.sign(payload, jwtSecret, {
         algorithm: 'HS256',
@@ -63,9 +71,10 @@ function generateToken(payload, options = {}) {
 }
 
 // Verify that unauthorized requests are rejected
+/** @param {ReturnType<typeof createContext>} context */
 function expectUnauthorized(context) {
     expect(context.res.statusCode).to.equal(401);
-    expect(context.res.body.success).to.equal(false);
+    expect(context.res.body?.success).to.equal(false);
     expect(context.getNextCount()).to.equal(0);
     expect(context.req.user).to.equal(undefined);
 }
@@ -81,8 +90,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext();
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -95,8 +104,8 @@ describe('Authentication Middleware Unit Tests', function () {
         );
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -107,8 +116,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ');
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -121,8 +130,8 @@ describe('Authentication Middleware Unit Tests', function () {
         );
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -139,8 +148,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -155,8 +164,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -173,8 +182,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -190,8 +199,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -207,8 +216,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -224,8 +233,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -241,8 +250,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -257,8 +266,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -274,8 +283,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -291,8 +300,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -307,8 +316,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 
@@ -330,8 +339,8 @@ describe('Authentication Middleware Unit Tests', function () {
         const context = createContext('Bearer ' + token);
 
         authMiddleware(
-            context.req,
-            context.res,
+            /** @type {import('express').Request} */ (/** @type {unknown} */ (context.req)),
+            /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
             context.next
         );
 

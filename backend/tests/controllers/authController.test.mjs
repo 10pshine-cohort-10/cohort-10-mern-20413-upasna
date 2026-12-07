@@ -1,4 +1,3 @@
-
 import { expect } from 'chai';
 import { createRequire } from 'node:module';
 
@@ -6,22 +5,24 @@ const require = createRequire(import.meta.url);
 
 process.env.JWT_SECRET ||= 'unit-test-secret-not-for-production';
 
-const authController = require(
-    '../../src/controllers/authController'
-);
+/** @type {typeof import('../../src/controllers/authController.js')} */
+const authController = require('../../src/controllers/authController');
 
-const authService = require(
-    '../../src/services/authService'
-);
+/** @type {typeof import('../../src/services/authService.js')} */
+const authService = require('../../src/services/authService');
 
 // Create mock Express request, response and next function
+/** @param {import('../../src/types/index.js').RegisterBody & import('../../src/types/index.js').LoginBody} body */
 function createContext(body) {
+    /** @type {Record<string, unknown>[]} */
     const logs = [];
+    /** @type {unknown[]} */
     const errors = [];
 
     const req = {
         body,
         log: {
+            /** @param {Record<string, unknown>} data @param {string} message */
             info(data, message) {
                 logs.push({
                     level: 'info',
@@ -29,6 +30,7 @@ function createContext(body) {
                     message
                 });
             },
+            /** @param {Record<string, unknown>} data @param {string} message */
             warn(data, message) {
                 logs.push({
                     level: 'warn',
@@ -39,6 +41,7 @@ function createContext(body) {
         }
     };
 
+    /** @type {import('../helpers/testDoubles.js').MockResponse} */
     const res = {
         statusCode: undefined,
         body: undefined,
@@ -54,6 +57,7 @@ function createContext(body) {
         }
     };
 
+    /** @param {unknown} [error] */
     const next = (error) => {
         errors.push(error);
     };
@@ -113,8 +117,8 @@ describe('Authentication Controller Unit Tests', function () {
             });
 
             await authController.registerUser(
-                context.req,
-                context.res,
+                /** @type {import('express').Request<{}, {}, import('../../src/types/index.js').RegisterBody & import('../../src/types/index.js').LoginBody>} */ (/** @type {unknown} */ (context.req)),
+                /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
                 context.next
             );
 
@@ -144,15 +148,15 @@ describe('Authentication Controller Unit Tests', function () {
             const context = createContext(registrationBody);
 
             await authController.registerUser(
-                context.req,
-                context.res,
+                /** @type {import('express').Request<{}, {}, import('../../src/types/index.js').RegisterBody & import('../../src/types/index.js').LoginBody>} */ (/** @type {unknown} */ (context.req)),
+                /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
                 context.next
             );
 
             expect(context.res.statusCode).to.equal(409);
-            expect(context.res.body.success).to.equal(false);
+            expect(context.res.body?.success).to.equal(false);
 
-            expect(context.res.body.message).to.equal(
+            expect(context.res.body?.message).to.equal(
                 'An account with this email already exists.'
             );
 
@@ -179,8 +183,8 @@ describe('Authentication Controller Unit Tests', function () {
             const context = createContext(registrationBody);
 
             await authController.registerUser(
-                context.req,
-                context.res,
+                /** @type {import('express').Request<{}, {}, import('../../src/types/index.js').RegisterBody & import('../../src/types/index.js').LoginBody>} */ (/** @type {unknown} */ (context.req)),
+                /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
                 context.next
             );
 
@@ -192,7 +196,7 @@ describe('Authentication Controller Unit Tests', function () {
                 user: publicUser
             });
 
-            expect(context.res.body.user)
+            expect(context.res.body?.user)
                 .not.to.have.property('password');
 
             expect(context.logs).to.deep.include({
@@ -217,14 +221,13 @@ describe('Authentication Controller Unit Tests', function () {
             const context = createContext(registrationBody);
 
             await authController.registerUser(
-                context.req,
-                context.res,
+                /** @type {import('express').Request<{}, {}, import('../../src/types/index.js').RegisterBody & import('../../src/types/index.js').LoginBody>} */ (/** @type {unknown} */ (context.req)),
+                /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
                 context.next
             );
 
-            expect(context.errors).to.deep.equal([
-                serviceError
-            ]);
+            expect(context.errors).to.have.lengthOf(1);
+            expect(context.errors[0]).to.equal(serviceError);
 
             expect(context.res.statusCode).to.equal(undefined);
             expect(context.res.body).to.equal(undefined);
@@ -244,8 +247,8 @@ describe('Authentication Controller Unit Tests', function () {
             });
 
             await authController.loginUser(
-                context.req,
-                context.res,
+                /** @type {import('express').Request<{}, {}, import('../../src/types/index.js').RegisterBody & import('../../src/types/index.js').LoginBody>} */ (/** @type {unknown} */ (context.req)),
+                /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
                 context.next
             );
 
@@ -275,8 +278,8 @@ describe('Authentication Controller Unit Tests', function () {
             const context = createContext(loginBody);
 
             await authController.loginUser(
-                context.req,
-                context.res,
+                /** @type {import('express').Request<{}, {}, import('../../src/types/index.js').RegisterBody & import('../../src/types/index.js').LoginBody>} */ (/** @type {unknown} */ (context.req)),
+                /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
                 context.next
             );
 
@@ -313,8 +316,8 @@ describe('Authentication Controller Unit Tests', function () {
             const context = createContext(loginBody);
 
             await authController.loginUser(
-                context.req,
-                context.res,
+                /** @type {import('express').Request<{}, {}, import('../../src/types/index.js').RegisterBody & import('../../src/types/index.js').LoginBody>} */ (/** @type {unknown} */ (context.req)),
+                /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
                 context.next
             );
 
@@ -349,14 +352,13 @@ describe('Authentication Controller Unit Tests', function () {
             const context = createContext(loginBody);
 
             await authController.loginUser(
-                context.req,
-                context.res,
+                /** @type {import('express').Request<{}, {}, import('../../src/types/index.js').RegisterBody & import('../../src/types/index.js').LoginBody>} */ (/** @type {unknown} */ (context.req)),
+                /** @type {import('express').Response} */ (/** @type {unknown} */ (context.res)),
                 context.next
             );
 
-            expect(context.errors).to.deep.equal([
-                serviceError
-            ]);
+            expect(context.errors).to.have.lengthOf(1);
+            expect(context.errors[0]).to.equal(serviceError);
 
             expect(context.res.statusCode).to.equal(undefined);
             expect(context.res.body).to.equal(undefined);
