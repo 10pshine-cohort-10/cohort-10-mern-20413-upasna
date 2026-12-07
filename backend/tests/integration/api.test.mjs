@@ -45,7 +45,6 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         return db;
     }
-    let databaseCreated = false;
 
     const testDatabase =
         'notes_integration_test_' +
@@ -88,8 +87,6 @@ integrationSuite('Notes App API Integration Tests', function () {
             'CREATE DATABASE `' + testDatabase + '` ' +
             'CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci'
         );
-
-        databaseCreated = true;
 
         await adminConnection.query(
             'USE `' + testDatabase + '`'
@@ -151,16 +148,14 @@ integrationSuite('Notes App API Integration Tests', function () {
         } finally {
             if (adminConnection) {
                 try {
-                    if (databaseCreated) {
-                        await adminConnection.query(
-                            'DROP DATABASE `' +
-                            testDatabase + '`'
-                        );
+                    await adminConnection.query(
+                        'DROP DATABASE IF EXISTS `' +
+                        testDatabase + '`'
+                    );
 
-                        console.log(
-                            'Temporary integration database removed.'
-                        );
-                    }
+                    console.log(
+                        'Temporary integration database removed.'
+                    );
                 } finally {
                     await adminConnection.end();
                 }
