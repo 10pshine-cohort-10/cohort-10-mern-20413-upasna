@@ -6,6 +6,19 @@ const noteService = require('../services/noteService');
 /** @typedef {import('../types').NoteBody} NoteBody */
 /** @typedef {import('../types').NoteParams} NoteParams */
 
+/**
+ * Parse only canonical, positive, safe integer IDs.
+ * @param {string} value
+ * @returns {number | undefined}
+ */
+function parseNoteId(value) {
+    const id = Number(value);
+
+    return Number.isSafeInteger(id) && id > 0 && String(id) === value
+        ? id
+        : undefined;
+}
+
 // Create a new note
 /**
  * @param {import('express').Request<{}, {}, NoteBody>} req
@@ -108,8 +121,23 @@ const getSingleNote = async (req, res, next) => {
             });
         }
 
+        const noteId = parseNoteId(req.params.id);
+
+        if (noteId === undefined) {
+            req.log.warn({
+                event: 'note_retrieval_failed',
+                userId: req.user.id,
+                reason: 'invalid_note_id'
+            }, 'Invalid note ID');
+
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid note ID.'
+            });
+        }
+
         const result = await noteService.getSingleNote(
-            req.params.id,
+            String(noteId),
             req.user.id
         );
 
@@ -158,8 +186,23 @@ const editNote = async (req, res, next) => {
             });
         }
 
+        const noteId = parseNoteId(req.params.id);
+
+        if (noteId === undefined) {
+            req.log.warn({
+                event: 'note_update_failed',
+                userId: req.user.id,
+                reason: 'invalid_note_id'
+            }, 'Invalid note ID');
+
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid note ID.'
+            });
+        }
+
         const result = await noteService.editNote(
-            req.params.id,
+            String(noteId),
             req.user.id,
             req.body
         );
@@ -190,14 +233,10 @@ const editNote = async (req, res, next) => {
             });
         }
 
-        const noteId = Number(req.params.id);
-
         req.log.info({
             event: 'note_updated',
             userId: req.user.id,
-            noteId: Number.isSafeInteger(noteId) && noteId > 0
-                ? noteId
-                : undefined
+            noteId
         }, 'Note updated successfully');
 
         return res.status(200).json({
@@ -226,8 +265,23 @@ const removeNote = async (req, res, next) => {
             });
         }
 
+        const noteId = parseNoteId(req.params.id);
+
+        if (noteId === undefined) {
+            req.log.warn({
+                event: 'note_deletion_failed',
+                userId: req.user.id,
+                reason: 'invalid_note_id'
+            }, 'Invalid note ID');
+
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid note ID.'
+            });
+        }
+
         const result = await noteService.removeNote(
-            req.params.id,
+            String(noteId),
             req.user.id
         );
 
@@ -244,14 +298,10 @@ const removeNote = async (req, res, next) => {
             });
         }
 
-        const noteId = Number(req.params.id);
-
         req.log.info({
             event: 'note_deleted',
             userId: req.user.id,
-            noteId: Number.isSafeInteger(noteId) && noteId > 0
-                ? noteId
-                : undefined
+            noteId
         }, 'Note deleted successfully');
 
         return res.status(200).json({

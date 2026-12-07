@@ -12,6 +12,16 @@ const MAX_NAME_LENGTH = 100;
 const MAX_EMAIL_LENGTH = 150;
 
 /**
+ * Identify a MySQL duplicate-key error without assuming its type.
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+function isDuplicateKeyError(error) {
+    return typeof error === 'object' && error !== null &&
+        'code' in error && error.code === 'ER_DUP_ENTRY';
+}
+
+/**
  * @typedef {(
  *     { kind: 'invalid', message: string } |
  *     { kind: 'conflict', message: string } |
@@ -117,16 +127,30 @@ const registerUser = async (body) => {
 
         const hashedPassword = await bcrypt.hash(password, 12);
 
-        const newUser = await userModel.createUser(
-            cleanName,
-            cleanEmail,
-            hashedPassword
-        );
+        try {
+            const newUser = await userModel.createUser(
+                cleanName,
+                cleanEmail,
+                hashedPassword
+            );
 
-        return {
-            kind: 'success',
-            user: newUser
-        };
+            return {
+                kind: 'success',
+                user: newUser
+            };
+        } catch (error) {
+            // The email constraint also protects concurrent registrations.
+            const cause = error instanceof Error ? error.cause : undefined;
+
+            if (isDuplicateKeyError(error) || isDuplicateKeyError(cause)) {
+                return {
+                    kind: 'conflict',
+                    message: 'An account with this email already exists.'
+                };
+            }
+
+            throw error;
+        }
 
     } catch (error) {
         if (error instanceof Error) {
