@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 
+/** @type {typeof import('mysql2/promise')} */
 const mysql = require('mysql2/promise');
+/** @type {typeof import('supertest')} */
 const request = require('supertest');
 
 // Integration tests must be explicitly enabled
@@ -19,9 +21,30 @@ integrationSuite('Notes App API Integration Tests', function () {
 
     this.timeout(20000);
 
+    /** @type {import('mysql2/promise').Connection | undefined} */
     let adminConnection;
+
+    /** @type {import('mysql2/promise').Pool | undefined} */
     let db;
+
+    /** @type {import('express').Application | undefined} */
     let app;
+
+    function getApp() {
+        if (!app) {
+            throw new Error('Test application is not initialized.');
+        }
+
+        return app;
+    }
+
+    function getDatabase() {
+        if (!db) {
+            throw new Error('Test database is not initialized.');
+        }
+
+        return db;
+    }
     let databaseCreated = false;
 
     const testDatabase =
@@ -109,9 +132,12 @@ integrationSuite('Notes App API Integration Tests', function () {
         db = require('../../src/config/database');
         app = require('../../src/server');
 
-        const [selected] = await db.query(
+        const [selectedResult] = await getDatabase().query(
             'SELECT DATABASE() AS database_name'
         );
+
+        /** @type {Array<import('mysql2').RowDataPacket & { database_name: string }>} */
+        const selected = /** @type {Array<import('mysql2').RowDataPacket & { database_name: string }>} */ (selectedResult);
 
         expect(selected[0].database_name)
             .to.equal(testDatabase);
@@ -148,7 +174,7 @@ integrationSuite('Notes App API Integration Tests', function () {
             randomBytes(8).toString('hex') +
             '@example.com';
 
-        const registration = await request(app)
+        const registration = await request(getApp())
             .post('/api/auth/register')
             .send({
                 name: 'Integration Test User',
@@ -158,7 +184,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(registration.status).to.equal(201);
 
-        const login = await request(app)
+        const login = await request(getApp())
             .post('/api/auth/login')
             .send({ email, password });
 
@@ -173,7 +199,7 @@ integrationSuite('Notes App API Integration Tests', function () {
     }
 
     it('should return a successful health response', async function () {
-        const response = await request(app)
+        const response = await request(getApp())
             .get('/api/health');
 
         expect(response.status).to.equal(200);
@@ -181,7 +207,7 @@ integrationSuite('Notes App API Integration Tests', function () {
     });
 
     it('should return 404 for unknown endpoints', async function () {
-        const response = await request(app)
+        const response = await request(getApp())
             .get('/api/unknown');
 
         expect(response.status).to.equal(404);
@@ -189,7 +215,7 @@ integrationSuite('Notes App API Integration Tests', function () {
     });
 
     it('should return 400 for malformed JSON', async function () {
-        const response = await request(app)
+        const response = await request(getApp())
             .post('/api/auth/register')
             .set('Content-Type', 'application/json')
             .send('{"name":');
@@ -202,7 +228,7 @@ integrationSuite('Notes App API Integration Tests', function () {
     });
 
     it('should reject requests without authentication', async function () {
-        const response = await request(app)
+        const response = await request(getApp())
             .get('/api/notes');
 
         expect(response.status).to.equal(401);
@@ -210,7 +236,7 @@ integrationSuite('Notes App API Integration Tests', function () {
     });
 
     it('should reject invalid JWT tokens', async function () {
-        const response = await request(app)
+        const response = await request(getApp())
             .get('/api/notes')
             .set('Authorization', 'Bearer invalid-token');
 
@@ -221,12 +247,15 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         const user = await createAccount();
 
-        const [rows] = await db.execute(
+        const [passwordResult] = await getDatabase().execute(
             'SELECT password FROM users WHERE id = ?',
             [user.id]
         );
 
+        /** @type {typeof import('bcryptjs')} */
         const bcrypt = require('bcryptjs');
+
+        const rows = /** @type {Array<import('mysql2').RowDataPacket & { password: string }>} */ (passwordResult);
 
         expect(rows).to.have.lengthOf(1);
         expect(rows[0].password).not.to.equal(password);
@@ -235,7 +264,7 @@ integrationSuite('Notes App API Integration Tests', function () {
             await bcrypt.compare(password, rows[0].password)
         ).to.equal(true);
 
-        const duplicate = await request(app)
+        const duplicate = await request(getApp())
             .post('/api/auth/register')
             .send({
                 name: 'Duplicate User',
@@ -245,7 +274,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(duplicate.status).to.equal(409);
 
-        const wrongLogin = await request(app)
+        const wrongLogin = await request(getApp())
             .post('/api/auth/login')
             .send({
                 email: user.email,
@@ -254,7 +283,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(wrongLogin.status).to.equal(401);
 
-        const login = await request(app)
+        const login = await request(getApp())
             .post('/api/auth/login')
             .send({
                 email: user.email,
@@ -273,7 +302,7 @@ integrationSuite('Notes App API Integration Tests', function () {
         const otherUser = await createAccount();
 
         // Create note
-        const created = await request(app)
+        const created = await request(getApp())
             .post('/api/notes')
             .set('Authorization', owner.token)
             .send({
@@ -289,7 +318,7 @@ integrationSuite('Notes App API Integration Tests', function () {
             .to.equal(owner.id);
 
         // Retrieve all notes
-        const allNotes = await request(app)
+        const allNotes = await request(getApp())
             .get('/api/notes')
             .set('Authorization', owner.token);
 
@@ -297,7 +326,7 @@ integrationSuite('Notes App API Integration Tests', function () {
         expect(allNotes.body.count).to.equal(1);
 
         // Retrieve a single note
-        const single = await request(app)
+        const single = await request(getApp())
             .get('/api/notes/' + noteId)
             .set('Authorization', owner.token);
 
@@ -308,7 +337,7 @@ integrationSuite('Notes App API Integration Tests', function () {
         const updatedContent =
             '<p><strong>Updated content</strong></p>';
 
-        const updated = await request(app)
+        const updated = await request(getApp())
             .put('/api/notes/' + noteId)
             .set('Authorization', owner.token)
             .send({
@@ -319,20 +348,20 @@ integrationSuite('Notes App API Integration Tests', function () {
         expect(updated.status).to.equal(200);
 
         // Verify cross-user access protection
-        const otherNotes = await request(app)
+        const otherNotes = await request(getApp())
             .get('/api/notes')
             .set('Authorization', otherUser.token);
 
         expect(otherNotes.status).to.equal(200);
         expect(otherNotes.body.count).to.equal(0);
 
-        const crossRead = await request(app)
+        const crossRead = await request(getApp())
             .get('/api/notes/' + noteId)
             .set('Authorization', otherUser.token);
 
         expect(crossRead.status).to.equal(404);
 
-        const crossUpdate = await request(app)
+        const crossUpdate = await request(getApp())
             .put('/api/notes/' + noteId)
             .set('Authorization', otherUser.token)
             .send({
@@ -342,13 +371,13 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(crossUpdate.status).to.equal(404);
 
-        const crossDelete = await request(app)
+        const crossDelete = await request(getApp())
             .delete('/api/notes/' + noteId)
             .set('Authorization', otherUser.token);
 
         expect(crossDelete.status).to.equal(404);
 
-        const ownerCheck = await request(app)
+        const ownerCheck = await request(getApp())
             .get('/api/notes/' + noteId)
             .set('Authorization', owner.token);
 
@@ -361,13 +390,13 @@ integrationSuite('Notes App API Integration Tests', function () {
             .to.equal(updatedContent);
 
         // Delete the note
-        const deleted = await request(app)
+        const deleted = await request(getApp())
             .delete('/api/notes/' + noteId)
             .set('Authorization', owner.token);
 
         expect(deleted.status).to.equal(200);
 
-        const missing = await request(app)
+        const missing = await request(getApp())
             .get('/api/notes/' + noteId)
             .set('Authorization', owner.token);
 
@@ -378,7 +407,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         const user = await createAccount();
 
-        const invalidTitle = await request(app)
+        const invalidTitle = await request(getApp())
             .post('/api/notes')
             .set('Authorization', user.token)
             .send({
@@ -388,7 +417,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(invalidTitle.status).to.equal(400);
 
-        const oversizedTitle = await request(app)
+        const oversizedTitle = await request(getApp())
             .post('/api/notes')
             .set('Authorization', user.token)
             .send({
@@ -397,7 +426,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(oversizedTitle.status).to.equal(400);
 
-        const invalidContent = await request(app)
+        const invalidContent = await request(getApp())
             .post('/api/notes')
             .set('Authorization', user.token)
             .send({
@@ -407,7 +436,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(invalidContent.status).to.equal(400);
 
-        const notes = await request(app)
+        const notes = await request(getApp())
             .get('/api/notes')
             .set('Authorization', user.token);
 
@@ -419,7 +448,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
     it('should allow CORS for the configured frontend origin', async function () {
 
-        const response = await request(app)
+        const response = await request(getApp())
             .get('/api/health')
             .set('Origin', frontendOrigin);
 
@@ -428,7 +457,7 @@ integrationSuite('Notes App API Integration Tests', function () {
         expect(response.headers['access-control-allow-origin'])
             .to.equal(frontendOrigin);
 
-        const preflight = await request(app)
+        const preflight = await request(getApp())
             .options('/api/notes')
             .set('Origin', frontendOrigin)
             .set('Access-Control-Request-Method', 'POST')
@@ -454,7 +483,7 @@ integrationSuite('Notes App API Integration Tests', function () {
         const unapprovedOrigin =
             'https://unapproved.example.com';
 
-        const response = await request(app)
+        const response = await request(getApp())
             .get('/api/health')
             .set('Origin', unapprovedOrigin);
 
@@ -463,7 +492,7 @@ integrationSuite('Notes App API Integration Tests', function () {
                 'access-control-allow-origin'
             );
 
-        const preflight = await request(app)
+        const preflight = await request(getApp())
             .options('/api/notes')
             .set('Origin', unapprovedOrigin)
             .set('Access-Control-Request-Method', 'POST');
@@ -476,7 +505,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
     it('should not expose Express framework information', async function () {
 
-        const response = await request(app)
+        const response = await request(getApp())
             .get('/api/health');
 
         expect(response.status).to.equal(200);
@@ -500,7 +529,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         for (const email of invalidEmails) {
 
-            const response = await request(app)
+            const response = await request(getApp())
                 .post('/api/auth/register')
                 .send({
                     name: 'Invalid Email Test',
