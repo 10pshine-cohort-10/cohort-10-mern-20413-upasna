@@ -1,5 +1,11 @@
 
-import { useState, useCallback, useMemo } from 'react';
+import {
+    useState,
+    useCallback,
+    useMemo,
+    useRef
+} from 'react';
+
 import type { ReactNode } from 'react';
 
 import { AuthContext } from './AuthContext';
@@ -17,6 +23,20 @@ interface AuthProviderProps {
     children: ReactNode;
 }
 
+function isRecord(
+    value: unknown
+): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function clearStoredSession(): void {
+    try {
+        sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+        // Storage may be unavailable in the browser.
+    }
+}
+
 // Retrieve an existing session safely
 function loadSession(): AuthSession | null {
     try {
@@ -27,31 +47,48 @@ function loadSession(): AuthSession | null {
             return null;
         }
 
-        const session = JSON.parse(storedSession);
+        const session: unknown = JSON.parse(storedSession);
+
+        if (!isRecord(session)) {
+            clearStoredSession();
+            return null;
+        }
+
+        const { token, user } = session;
 
         if (
-            typeof session?.token !== 'string' ||
-            !session.token.trim() ||
-            typeof session.user?.id !== 'number' ||
-            !Number.isSafeInteger(session.user.id) ||
-            session.user.id <= 0 ||
-            typeof session.user.name !== 'string' ||
-            typeof session.user.email !== 'string'
+            typeof token !== 'string' ||
+            !token.trim() ||
+            !isRecord(user)
         ) {
-            sessionStorage.removeItem(SESSION_KEY);
+            clearStoredSession();
+            return null;
+        }
+
+        const { id, name, email } = user;
+
+        if (
+            typeof id !== 'number' ||
+            !Number.isSafeInteger(id) ||
+            id <= 0 ||
+            typeof name !== 'string' ||
+            typeof email !== 'string'
+        ) {
+            clearStoredSession();
             return null;
         }
 
         return {
-            token: session.token,
+            token,
             user: {
-                id: session.user.id,
-                name: session.user.name,
-                email: session.user.email
+                id,
+                name,
+                email
             }
         };
 
     } catch {
+        clearStoredSession();
         return null;
     }
 }
@@ -64,25 +101,43 @@ export function AuthProvider({
     const [session, setSession] =
         useState<AuthSession | null>(loadSession);
 
-    // Authenticate the user
+    const loginAttempt = useRef(0);
+
     const login = useCallback(
         async (input: LoginInput): Promise<void> => {
+
+            const attempt = ++loginAttempt.current;
+
             try {
                 const response = await loginUser(input);
+
+                // Ignore responses from older login attempts.
+                if (attempt !== loginAttempt.current) {
+                    return;
+                }
 
                 const newSession: AuthSession = {
                     user: response.user,
                     token: response.token
                 };
 
-                sessionStorage.setItem(
-                    SESSION_KEY,
-                    JSON.stringify(newSession)
-                );
-
                 setSession(newSession);
 
+                try {
+                    sessionStorage.setItem(
+                        SESSION_KEY,
+                        JSON.stringify(newSession)
+                    );
+                } catch {
+                    clearStoredSession();
+                }
+
             } catch (error) {
+
+                if (attempt !== loginAttempt.current) {
+                    return;
+                }
+
                 if (error instanceof Error) {
                     throw error;
                 }
@@ -95,13 +150,14 @@ export function AuthProvider({
         []
     );
 
-    // Clear the authenticated session
     const logout = useCallback((): void => {
-        try {
-            sessionStorage.removeItem(SESSION_KEY);
-        } finally {
-            setSession(null);
-        }
+
+        // Invalidate any login request still in progress.
+        loginAttempt.current += 1;
+
+        setSession(null);
+        clearStoredSession();
+
     }, []);
 
     const contextValue = useMemo(() => ({
