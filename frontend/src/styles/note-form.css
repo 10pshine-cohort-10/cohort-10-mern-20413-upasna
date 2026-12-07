@@ -1,0 +1,159 @@
+
+.dashboard-header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.primary-note-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 18px;
+    color: #ffffff;
+    background: #4f46e5;
+    border: none;
+    border-radius: 9px;
+    font-weight: 600;
+    transition: background 0.2s;
+}
+
+.primary-note-button:hover {
+    background: #4338ca;
+}
+
+.primary-note-button:disabled,
+.note-cancel-button:disabled,
+.note-close-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.note-form-card {
+    padding: 28px;
+    margin-bottom: 30px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(30, 41, 59, 0.05);
+}
+
+.note-form-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+.note-form-header h2 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 1.3rem;
+}
+
+.note-close-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    background: transparent;
+    border: none;
+    color: #64748b;
+    border-radius: 6px;
+}
+
+.note-close-button:hover {
+    background: #f1f5f9;
+}
+
+.note-form {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.note-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.note-form-group label {
+    color: #334155;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.note-form-group input,
+.note-form-group textarea {
+    width: 100%;
+    padding: 13px 14px;
+    color: #1e293b;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    outline: none;
+    line-height: 1.6;
+}
+
+.note-form-group input:focus,
+.note-form-group textarea:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.note-form-group textarea {
+    resize: vertical;
+    min-height: 180px;
+}
+
+.note-form-group small {
+    color: #64748b;
+    font-size: 0.75rem;
+    text-align: right;
+}
+
+.note-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 18px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.note-cancel-button {
+    padding: 12px 18px;
+    background: #ffffff;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    font-weight: 500;
+}
+
+.note-cancel-button:hover {
+    background: #f1f5f9;
+}
+
+.note-form-card .dashboard-error {
+    margin-bottom: 20px;
+}
+
+.empty-notes .primary-note-button {
+    margin-top: 20px;
+}
+
+@media (max-width: 480px) {
+    .note-form-card {
+        padding: 18px;
+    }
+
+    .note-form-actions {
+        flex-wrap: wrap;
+    }
+
+    .note-form-actions button {
+        flex: 1;
+    }
+}

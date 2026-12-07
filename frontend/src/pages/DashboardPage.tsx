@@ -1,0 +1,470 @@
+
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+
+import {
+    NotebookPen,
+    LayoutGrid,
+    LogOut,
+    UserRound,
+    FileText,
+    RefreshCw,
+    Plus,
+    Pencil,
+    Trash2
+} from 'lucide-react';
+
+import { useAuth } from '../hooks/useAuth';
+import { NoteForm } from '../components/NoteForm';
+
+import {
+    getAllNotes,
+    createNote,
+    updateNote,
+    deleteNote
+} from '../services/noteService';
+
+import { getApiErrorMessage } from '../services/api';
+import { getNoteHtml } from '../utils/noteContent';
+
+import type { Note, NoteInput } from '../types';
+
+import '../styles/dashboard.css';
+
+export function DashboardPage() {
+    const { user, token, logout } = useAuth();
+
+    const [notes, setNotes] = useState<Note[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [actionError, setActionError] = useState('');
+    const [refreshCount, setRefreshCount] = useState(0);
+
+    const [showNoteForm, setShowNoteForm] = useState(false);
+
+    const [editingNote, setEditingNote] =
+        useState<Note | null>(null);
+
+    const [deletingId, setDeletingId] =
+        useState<number | null>(null);
+
+    useEffect(() => {
+        let active = true;
+
+        async function loadNotes(): Promise<void> {
+            if (!token) {
+                return;
+            }
+
+            try {
+                const response = await getAllNotes(token);
+
+                if (active) {
+                    setNotes(response.notes);
+                    setError('');
+                }
+
+            } catch (error) {
+                if (!active) {
+                    return;
+                }
+
+                if (
+                    axios.isAxiosError(error) &&
+                    error.response?.status === 401
+                ) {
+                    logout();
+                    return;
+                }
+
+                setError(getApiErrorMessage(error));
+
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        void loadNotes();
+
+        return () => {
+            active = false;
+        };
+
+    }, [token, logout, refreshCount]);
+
+    function refreshNotes(): void {
+        setLoading(true);
+        setError('');
+        setActionError('');
+        setRefreshCount((count) => count + 1);
+    }
+
+    function openCreateForm(): void {
+        setEditingNote(null);
+        setActionError('');
+        setShowNoteForm(true);
+    }
+
+    function openEditForm(note: Note): void {
+        setEditingNote(note);
+        setActionError('');
+        setShowNoteForm(true);
+    }
+
+    function closeNoteForm(): void {
+        setShowNoteForm(false);
+        setEditingNote(null);
+    }
+
+    async function handleSaveNote(
+        input: NoteInput
+    ): Promise<void> {
+
+        if (!token) {
+            logout();
+            return;
+        }
+
+        try {
+            if (editingNote) {
+                await updateNote(
+                    editingNote.id,
+                    input,
+                    token
+                );
+            } else {
+                await createNote(input, token);
+            }
+
+            closeNoteForm();
+            refreshNotes();
+
+        } catch (error) {
+            if (
+                axios.isAxiosError(error) &&
+                error.response?.status === 401
+            ) {
+                logout();
+                return;
+            }
+
+            if (error instanceof Error) {
+                throw error;
+            }
+
+            throw new Error('Unable to save note.', {
+                cause: error
+            });
+        }
+    }
+
+    async function handleDeleteNote(
+        note: Note
+    ): Promise<void> {
+
+        if (deletingId !== null || showNoteForm) {
+            return;
+        }
+
+        if (!token) {
+            logout();
+            return;
+        }
+
+        const confirmed = window.confirm(
+            `Are you sure you want to delete "${note.title}"? ` +
+            'This action cannot be undone.'
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        setDeletingId(note.id);
+        setActionError('');
+
+        try {
+            await deleteNote(note.id, token);
+
+            refreshNotes();
+
+        } catch (error) {
+            if (
+                axios.isAxiosError(error) &&
+                error.response?.status === 401
+            ) {
+                logout();
+                return;
+            }
+
+            setActionError(getApiErrorMessage(error));
+
+        } finally {
+            setDeletingId(null);
+        }
+    }
+
+    function formatDate(date: string): string {
+        const parsedDate = new Date(date);
+
+        if (Number.isNaN(parsedDate.getTime())) {
+            return 'Date unavailable';
+        }
+
+        return parsedDate.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        });
+    }
+
+    const actionsDisabled =
+        loading || showNoteForm || deletingId !== null;
+
+    return (
+        <div className="dashboard-layout">
+
+            <aside className="dashboard-sidebar">
+
+                <div className="dashboard-brand">
+                    <NotebookPen size={28} />
+                    <span>Notes App</span>
+                </div>
+
+                <div className="sidebar-label">
+                    WORKSPACE
+                </div>
+
+                <nav aria-label="Workspace navigation">
+                    <div className="sidebar-item active">
+                        <LayoutGrid size={20} />
+                        <span>My Notes</span>
+                    </div>
+                </nav>
+
+                <div className="sidebar-bottom">
+
+                    <div className="user-profile">
+
+                        <div className="user-avatar">
+                            <UserRound size={22} />
+                        </div>
+
+                        <div className="user-details">
+                            <strong>{user?.name}</strong>
+                            <small>{user?.email}</small>
+                        </div>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        className="logout-button"
+                        onClick={logout}
+                    >
+                        <LogOut size={19} />
+                        Logout
+                    </button>
+
+                </div>
+
+            </aside>
+
+            <main className="dashboard-main">
+
+                <header className="dashboard-header">
+
+                    <div>
+                        <h1>My Notes</h1>
+                        <p>Welcome back, {user?.name}!</p>
+                    </div>
+
+                    <div className="dashboard-header-actions">
+
+                        <button
+                            type="button"
+                            className="refresh-button"
+                            onClick={refreshNotes}
+                            disabled={actionsDisabled}
+                        >
+                            <RefreshCw size={18} />
+                            Refresh
+                        </button>
+
+                        <button
+                            type="button"
+                            className="primary-note-button"
+                            onClick={openCreateForm}
+                            disabled={actionsDisabled}
+                        >
+                            <Plus size={20} />
+                            New Note
+                        </button>
+
+                    </div>
+
+                </header>
+
+                <section className="dashboard-summary">
+
+                    <div className="summary-icon">
+                        <FileText size={26} />
+                    </div>
+
+                    <div>
+                        <p>Total Notes</p>
+                        <h2>
+                            {loading || error ? '—' : notes.length}
+                        </h2>
+                    </div>
+
+                </section>
+
+                {showNoteForm && (
+                    <NoteForm
+                        key={editingNote?.id ?? 'new'}
+                        note={editingNote ?? undefined}
+                        onSave={handleSaveNote}
+                        onCancel={closeNoteForm}
+                    />
+                )}
+
+                <section
+                    className="notes-section"
+                    aria-busy={loading}
+                >
+                    <h2>All Notes</h2>
+
+                    {actionError && (
+                        <div
+                            className="dashboard-error note-action-error"
+                            role="alert"
+                        >
+                            {actionError}
+                        </div>
+                    )}
+
+                    {loading ? (
+                        <div
+                            className="dashboard-message"
+                            role="status"
+                        >
+                            Loading your notes...
+                        </div>
+                    ) : error ? (
+                        <div
+                            className="dashboard-error"
+                            role="alert"
+                        >
+                            {error}
+                        </div>
+                    ) : notes.length === 0 ? (
+                        <div className="empty-notes">
+
+                            <div className="empty-icon">
+                                <NotebookPen size={38} />
+                            </div>
+
+                            <h3>No notes yet</h3>
+
+                            <p>
+                                Your personal notes will
+                                appear here.
+                            </p>
+
+                            {!showNoteForm && (
+                                <button
+                                    type="button"
+                                    className="primary-note-button"
+                                    onClick={openCreateForm}
+                                    disabled={deletingId !== null}
+                                >
+                                    <Plus size={18} />
+                                    Create your first note
+                                </button>
+                            )}
+
+                        </div>
+                    ) : (
+                        <div className="notes-grid">
+
+                            {notes.map((note) => (
+                                <article
+                                    className="note-card"
+                                    key={note.id}
+                                >
+
+                                    <div className="note-card-header">
+
+                                        <div className="note-card-icon">
+                                            <FileText size={21} />
+                                        </div>
+
+                                        <div className="note-card-actions">
+
+                                            <button
+                                                type="button"
+                                                className="note-edit-button"
+                                                aria-label={`Edit ${note.title}`}
+                                                title="Edit note"
+                                                onClick={() =>
+                                                    openEditForm(note)
+                                                }
+                                                disabled={actionsDisabled}
+                                            >
+                                                <Pencil size={17} />
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="note-delete-button"
+                                                aria-label={`Delete ${note.title}`}
+                                                title="Delete note"
+                                                onClick={() =>
+                                                    void handleDeleteNote(note)
+                                                }
+                                                disabled={actionsDisabled}
+                                            >
+                                                <Trash2 size={17} />
+                                            </button>
+
+                                        </div>
+
+                                    </div>
+
+                                    <h3>{note.title}</h3>
+
+                                    {/* Content is sanitized before rendering */}
+                                    <div
+                                        className="note-preview formatted-note"
+                                        dangerouslySetInnerHTML={{
+                                            __html: getNoteHtml(
+                                                note.content ||
+                                                'No content yet.'
+                                            )
+                                        }}
+                                    />
+
+                                    <div className="note-date">
+                                        {deletingId === note.id
+                                            ? 'Deleting...'
+                                            : `Updated ${formatDate(
+                                                note.updated_at
+                                            )}`}
+                                    </div>
+
+                                </article>
+                            ))}
+
+                        </div>
+                    )}
+
+                </section>
+
+            </main>
+
+        </div>
+    );
+}
