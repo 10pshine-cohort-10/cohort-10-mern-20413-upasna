@@ -29,10 +29,10 @@ integrationSuite('Notes App API Integration Tests', function () {
         randomBytes(6).toString('hex');
 
     const password = 'TestPass123!';
+    const frontendOrigin = 'http://localhost:5174';
 
     before(async function () {
 
-        // Ensure application modules are not already loaded
         if (
             require.cache[
                 require.resolve('../../src/config/database')
@@ -47,7 +47,6 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         const host = process.env.DB_HOST || 'localhost';
 
-        // Restrict these tests to a local database server
         if (!['localhost', '127.0.0.1', '::1'].includes(host)) {
             throw new Error(
                 'Integration tests require a local database server.'
@@ -99,12 +98,13 @@ integrationSuite('Notes App API Integration Tests', function () {
             await adminConnection.query(statement);
         }
 
-        // Use temporary configuration for this process only
+        // Temporary configuration for the test process
         process.env.DB_NAME = testDatabase;
         process.env.JWT_SECRET =
             randomBytes(32).toString('hex');
 
         process.env.LOG_LEVEL = 'silent';
+        process.env.FRONTEND_ORIGIN = frontendOrigin;
 
         db = require('../../src/config/database');
         app = require('../../src/server');
@@ -142,7 +142,6 @@ integrationSuite('Notes App API Integration Tests', function () {
         }
     });
 
-    // Create and authenticate an independent test user
     async function createAccount() {
         const email =
             'integration-' +
@@ -222,7 +221,6 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         const user = await createAccount();
 
-        // Confirm password is hashed in the database
         const [rows] = await db.execute(
             'SELECT password FROM users WHERE id = ?',
             [user.id]
@@ -274,7 +272,7 @@ integrationSuite('Notes App API Integration Tests', function () {
         const owner = await createAccount();
         const otherUser = await createAccount();
 
-        // Create a note
+        // Create note
         const created = await request(app)
             .post('/api/notes')
             .set('Authorization', owner.token)
@@ -320,7 +318,7 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(updated.status).to.equal(200);
 
-        // Another user must not see the note
+        // Verify cross-user access protection
         const otherNotes = await request(app)
             .get('/api/notes')
             .set('Authorization', otherUser.token);
@@ -350,7 +348,6 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(crossDelete.status).to.equal(404);
 
-        // Confirm the owner's note remains unchanged
         const ownerCheck = await request(app)
             .get('/api/notes/' + noteId)
             .set('Authorization', owner.token);
@@ -363,7 +360,7 @@ integrationSuite('Notes App API Integration Tests', function () {
         expect(ownerCheck.body.note.content)
             .to.equal(updatedContent);
 
-        // Owner deletes the note
+        // Delete the note
         const deleted = await request(app)
             .delete('/api/notes/' + noteId)
             .set('Authorization', owner.token);
@@ -416,5 +413,109 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(notes.status).to.equal(200);
         expect(notes.body.count).to.equal(0);
+    });
+
+    // Security and validation regression tests
+
+    it('should allow CORS for the configured frontend origin', async function () {
+
+        const response = await request(app)
+            .get('/api/health')
+            .set('Origin', frontendOrigin);
+
+        expect(response.status).to.equal(200);
+
+        expect(response.headers['access-control-allow-origin'])
+            .to.equal(frontendOrigin);
+
+        const preflight = await request(app)
+            .options('/api/notes')
+            .set('Origin', frontendOrigin)
+            .set('Access-Control-Request-Method', 'POST')
+            .set(
+                'Access-Control-Request-Headers',
+                'authorization, content-type'
+            );
+
+        expect(preflight.status).to.equal(204);
+
+        expect(preflight.headers['access-control-allow-origin'])
+            .to.equal(frontendOrigin);
+
+        expect(preflight.headers['access-control-allow-methods'])
+            .to.include('POST');
+
+        expect(preflight.headers['access-control-allow-headers'])
+            .to.include('authorization');
+    });
+
+    it('should not grant CORS permission to unapproved origins', async function () {
+
+        const unapprovedOrigin =
+            'https://unapproved.example.com';
+
+        const response = await request(app)
+            .get('/api/health')
+            .set('Origin', unapprovedOrigin);
+
+        expect(response.headers)
+            .not.to.have.property(
+                'access-control-allow-origin'
+            );
+
+        const preflight = await request(app)
+            .options('/api/notes')
+            .set('Origin', unapprovedOrigin)
+            .set('Access-Control-Request-Method', 'POST');
+
+        expect(preflight.headers)
+            .not.to.have.property(
+                'access-control-allow-origin'
+            );
+    });
+
+    it('should not expose Express framework information', async function () {
+
+        const response = await request(app)
+            .get('/api/health');
+
+        expect(response.status).to.equal(200);
+
+        expect(response.headers)
+            .not.to.have.property('x-powered-by');
+    });
+
+    it('should reject invalid email addresses', async function () {
+
+        const invalidEmails = [
+            'invalidemail',
+            '@example.com',
+            'user@',
+            'user@example',
+            'user@.com',
+            'user@example.',
+            'user@@example.com',
+            'user name@example.com'
+        ];
+
+        for (const email of invalidEmails) {
+
+            const response = await request(app)
+                .post('/api/auth/register')
+                .send({
+                    name: 'Invalid Email Test',
+                    email,
+                    password
+                });
+
+            expect(
+                response.status,
+                `Email: ${email}`
+            ).to.equal(400);
+
+            expect(response.body.message).to.equal(
+                'Please enter a valid email address.'
+            );
+        }
     });
 });

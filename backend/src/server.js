@@ -8,9 +8,9 @@ const { pinoHttp } = require('pino-http');
 
 const authRoutes = require('./routes/authRoutes');
 const noteRoutes = require('./routes/noteRoutes');
-
 // Create Express application
 const app = express();
+app.disable('x-powered-by');
 
 // Configure Pino logger
 const logger = pino({
@@ -111,10 +111,17 @@ const sanitizeException = (error) => {
         stackFrames
     };
 };
-
 // Application middleware
 app.use(pinoHttp({ logger }));
-app.use(cors());
+
+const allowedOrigins = [
+    process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
+];
+
+app.use(cors({
+    origin: allowedOrigins
+}));
+
 app.use(express.json());
 
 // Authentication routes

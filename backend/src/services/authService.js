@@ -73,9 +73,17 @@ const registerUser = async (body) => {
             };
         }
 
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const emailParts = cleanEmail.split('@');
+        const domain = emailParts[1] || '';
+        const dotPosition = domain.indexOf('.', 1);
 
-        if (!emailPattern.test(cleanEmail)) {
+        if (
+            emailParts.length !== 2 ||
+            !emailParts[0] ||
+            /\s/.test(cleanEmail) ||
+            dotPosition === -1 ||
+            dotPosition === domain.length - 1
+        ) {
             return {
                 kind: 'invalid',
                 message: 'Please enter a valid email address.'
