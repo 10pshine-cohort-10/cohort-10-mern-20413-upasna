@@ -349,12 +349,18 @@ integrationSuite('Notes App API Integration Tests', function () {
 
         expect(otherNotes.status).to.equal(200);
         expect(otherNotes.body.count).to.equal(0);
+        expect(otherNotes.body.notes).to.deep.equal([]);
 
         const crossRead = await request(getApp())
             .get('/api/notes/' + noteId)
             .set('Authorization', otherUser.token);
 
         expect(crossRead.status).to.equal(404);
+
+        expect(crossRead.body).to.deep.equal({
+            success: false,
+            message: 'Note not found.'
+        });
 
         const crossUpdate = await request(getApp())
             .put('/api/notes/' + noteId)

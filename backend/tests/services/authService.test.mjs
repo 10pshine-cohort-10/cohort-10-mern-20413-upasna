@@ -150,7 +150,13 @@ describe('Authentication Service Unit Tests', function () {
         });
 
         it('should register a user with a hashed password', async function () {
-            userModel.findUserByEmail = async () => undefined;
+            /** @type {string[]} */
+            const lookupEmails = [];
+
+            userModel.findUserByEmail = async (email) => {
+                lookupEmails.push(email);
+                return undefined;
+            };
 
             /** @type {string | undefined} */
             let storedPassword;
@@ -170,10 +176,11 @@ describe('Authentication Service Unit Tests', function () {
             const result = await authService.registerUser({
                 ...validUser,
                 name: '  Test User  ',
-                email: '  TEST@EXAMPLE.COM  '
+                email: '  TeSt@Example.COM  '
             });
 
             assert.ok(result.kind === 'success');
+            expect(lookupEmails).to.deep.equal([validUser.email]);
             expect(result.user.name).to.equal('Test User');
             expect(result.user.email).to.equal('test@example.com');
 
@@ -284,19 +291,27 @@ describe('Authentication Service Unit Tests', function () {
                 4
             );
 
-            userModel.findUserByEmail = async () => asUserRow({
-                id: 1,
-                name: validUser.name,
-                email: validUser.email,
-                password: hashedPassword
-            });
+            /** @type {string[]} */
+            const lookupEmails = [];
+
+            userModel.findUserByEmail = async (email) => {
+                lookupEmails.push(email);
+
+                return asUserRow({
+                    id: 1,
+                    name: validUser.name,
+                    email: validUser.email,
+                    password: hashedPassword
+                });
+            };
 
             const result = await authService.loginUser({
-                email: validUser.email,
+                email: '  TeSt@Example.COM  ',
                 password: validUser.password
             });
 
             assert.ok(result.kind === 'success');
+            expect(lookupEmails).to.deep.equal([validUser.email]);
             expect(result.token).to.be.a('string');
 
             const decoded = jwt.verify(
@@ -308,6 +323,11 @@ describe('Authentication Service Unit Tests', function () {
             assert.ok(typeof decoded === 'object' && decoded !== null);
             expect(decoded.id).to.equal(1);
             expect(decoded.email).to.equal(validUser.email);
+
+            assert.ok(typeof decoded.iat === 'number');
+            assert.ok(typeof decoded.exp === 'number');
+
+            expect(decoded.exp - decoded.iat).to.equal(86400);
 
             expect(result.user).not.to.have.property('password');
         });
