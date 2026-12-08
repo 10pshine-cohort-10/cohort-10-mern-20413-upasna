@@ -1,4 +1,3 @@
-
 import {
     describe,
     expect,
@@ -12,7 +11,8 @@ import {
     render,
     screen,
     waitFor,
-    act
+    act,
+    within
 } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
@@ -632,3 +632,173 @@ describe.each(['create', 'update', 'delete'] as const)(
         );
     }
 );
+
+describe('Dashboard search and sorting', () => {
+    const searchNotes: Note[] = [
+        {
+            ...testNote,
+            id: 10,
+            title: 'Zebra',
+            content: 'Buy groceries',
+            created_at: '2026-12-08T12:00:00.000Z',
+            updated_at: '2026-12-10T12:00:00.000Z'
+        },
+        {
+            ...testNote,
+            id: 11,
+            title: 'Alpha',
+            content: 'notes-rich-html:v1\n<p>Weekly <strong>meeting</strong></p><p>Plan &amp; review</p>',
+            created_at: '2026-12-06T12:00:00.000Z',
+            updated_at: '2026-12-09T12:00:00.000Z'
+        },
+        {
+            ...testNote,
+            id: 12,
+            title: 'Middle',
+            content: null,
+            created_at: '2026-12-07T12:00:00.000Z',
+            updated_at: '2026-12-11T12:00:00.000Z'
+        }
+    ];
+
+    function displayedTitles(): (string | null)[] {
+        return screen.queryAllByRole('article').map(
+            (card) => within(card).getByRole('heading', { level: 3 }).textContent
+        );
+    }
+
+    async function renderSearchNotes() {
+        mockedGetNotes.mockResolvedValue(notesResponse(searchNotes));
+        const result = render(<DashboardPage />);
+        await screen.findByRole('heading', { name: 'Alpha' });
+        return result;
+    }
+
+    test('searches titles without case sensitivity and ignores surrounding spaces', async () => {
+        const user = userEvent.setup();
+        await renderSearchNotes();
+
+        await user.type(screen.getByRole('searchbox', { name: 'Search notes' }), '  ZEBRA  ');
+
+        expect(displayedTitles()).toEqual(['Zebra']);
+        expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 3 notes');
+        expect(mockedGetNotes).toHaveBeenCalledTimes(1);
+    });
+
+    test('searches visible rich text across formatting, blocks and HTML entities', async () => {
+        const user = userEvent.setup();
+        await renderSearchNotes();
+
+        await user.type(screen.getByRole('searchbox', { name: 'Search notes' }), 'meeting plan & review');
+
+        expect(displayedTitles()).toEqual(['Alpha']);
+    });
+
+    test('searches plain note content and handles null content', async () => {
+        const user = userEvent.setup();
+        await renderSearchNotes();
+
+        await user.type(screen.getByRole('searchbox', { name: 'Search notes' }), 'GROCERIES');
+
+        expect(displayedTitles()).toEqual(['Zebra']);
+    });
+
+    test('does not match HTML markup and resets filters after no results', async () => {
+        const user = userEvent.setup();
+        await renderSearchNotes();
+        const search = screen.getByRole('searchbox', { name: 'Search notes' });
+        const sort = screen.getByRole('combobox', { name: 'Sort by' });
+
+        await user.selectOptions(sort, 'title-asc');
+        await user.type(search, 'strong');
+
+        expect(screen.getByRole('heading', { name: 'No matching notes' })).toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent('Showing 0 of 3 notes');
+        expect(displayedTitles()).toEqual([]);
+        expect(screen.queryByRole('heading', { name: 'No notes yet' })).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+
+        expect(search).toHaveValue('');
+        expect(sort).toHaveValue('updated-desc');
+        expect(displayedTitles()).toEqual(['Middle', 'Zebra', 'Alpha']);
+    });
+
+    test.each([
+        ['updated-desc', ['Middle', 'Zebra', 'Alpha']],
+        ['updated-asc', ['Alpha', 'Zebra', 'Middle']],
+        ['created-desc', ['Zebra', 'Middle', 'Alpha']],
+        ['created-asc', ['Alpha', 'Middle', 'Zebra']],
+        ['title-asc', ['Alpha', 'Middle', 'Zebra']],
+        ['title-desc', ['Zebra', 'Middle', 'Alpha']]
+    ] as const)('sorts notes by %s', async (order, expected) => {
+        const user = userEvent.setup();
+        await renderSearchNotes();
+
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), order);
+
+        expect(displayedTitles()).toEqual(expected);
+        expect(searchNotes.map((note) => note.title)).toEqual(['Zebra', 'Alpha', 'Middle']);
+        expect(mockedGetNotes).toHaveBeenCalledTimes(1);
+    });
+
+    test('keeps invalid dates at the end in both date sort directions', async () => {
+        const user = userEvent.setup();
+        mockedGetNotes.mockResolvedValue(notesResponse([
+            { ...searchNotes[2], updated_at: 'invalid' },
+            searchNotes[0],
+            searchNotes[1]
+        ]));
+        render(<DashboardPage />);
+        await screen.findByRole('heading', { name: 'Alpha' });
+
+        expect(displayedTitles()).toEqual(['Zebra', 'Alpha', 'Middle']);
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'updated-asc');
+        expect(displayedTitles()).toEqual(['Alpha', 'Zebra', 'Middle']);
+    });
+
+    test('retains active filters when notes are refreshed', async () => {
+        const user = userEvent.setup();
+        await renderSearchNotes();
+        const search = screen.getByRole('searchbox', { name: 'Search notes' });
+        const sort = screen.getByRole('combobox', { name: 'Sort by' });
+
+        await user.type(search, 'groceries');
+        await user.selectOptions(sort, 'title-asc');
+        mockedGetNotes.mockResolvedValue(notesResponse([
+            ...searchNotes,
+            { ...testNote, id: 13, title: 'Another list', content: 'Groceries tomorrow' }
+        ]));
+        await user.click(screen.getByRole('button', { name: 'Refresh' }));
+
+        await screen.findByRole('heading', { name: 'Another list' });
+        expect(displayedTitles()).toEqual(['Another list', 'Zebra']);
+        expect(search).toHaveValue('groceries');
+        expect(sort).toHaveValue('title-asc');
+        expect(screen.getByRole('status')).toHaveTextContent('Showing 2 of 4 notes');
+    });
+
+    test('resets search and sorting when the authenticated session changes', async () => {
+        const user = userEvent.setup();
+        const { rerender } = await renderSearchNotes();
+        await user.type(screen.getByRole('searchbox', { name: 'Search notes' }), 'Zebra');
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'title-desc');
+
+        mockedAuth.mockReturnValue({
+            user: { id: 2, name: 'Second User', email: 'second@example.com' },
+            token: 'second-user-token',
+            isAuthenticated: true,
+            login: jest.fn<() => Promise<void>>(),
+            logout: mockedLogout
+        });
+        mockedGetNotes.mockResolvedValue(notesResponse([
+            { ...testNote, id: 14, user_id: 2, title: 'Second User Note' }
+        ]));
+        rerender(<DashboardPage />);
+        await screen.findByRole('heading', { name: 'Second User Note' });
+
+        expect(screen.getByRole('searchbox', { name: 'Search notes' })).toHaveValue('');
+        expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('updated-desc');
+        expect(displayedTitles()).toEqual(['Second User Note']);
+    });
+});

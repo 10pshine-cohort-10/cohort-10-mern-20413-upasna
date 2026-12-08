@@ -1,4 +1,3 @@
-
 .dashboard-layout {
     display: flex;
     min-height: 100vh;
@@ -412,4 +411,114 @@
 
 .note-action-error {
     margin-bottom: 20px;
+}
+
+/* Search and sorting controls */
+.notes-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    margin-bottom: 12px;
+}
+
+.notes-filter-field {
+    display: flex;
+    flex: 1 1 240px;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    color: #334155;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.notes-search-input {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    color: #64748b;
+}
+
+.notes-search-input svg {
+    flex-shrink: 0;
+}
+
+.notes-search-input input {
+    width: 100%;
+    min-width: 0;
+    padding: 11px 0;
+    color: #1e293b;
+    background: transparent;
+    border: 0;
+    outline: none;
+    font-weight: 400;
+}
+
+.notes-sort-field {
+    flex: 0 1 210px;
+}
+
+.notes-sort-field select {
+    width: 100%;
+    min-height: 43px;
+    padding: 10px 12px;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    font: inherit;
+    font-weight: 400;
+}
+
+.notes-search-input:focus-within,
+.notes-sort-field select:focus-visible {
+    outline: 2px solid #6366f1;
+    outline-offset: 2px;
+}
+
+.reset-note-filters {
+    min-height: 43px;
+    padding: 10px 14px;
+    color: #4f46e5;
+    background: #eef2ff;
+    border: 1px solid #e0e7ff;
+    border-radius: 9px;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.reset-note-filters:hover:not(:disabled) {
+    background: #e0e7ff;
+}
+
+.notes-filter-bar :disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.notes-result-count {
+    margin: 0 0 18px;
+    color: #475569;
+    font-size: 0.875rem;
+}
+
+@media (max-width: 480px) {
+    .notes-filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .notes-filter-field,
+    .notes-sort-field {
+        flex: auto;
+    }
 }

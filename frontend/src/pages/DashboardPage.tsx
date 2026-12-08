@@ -1,5 +1,4 @@
-
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 
 import {
@@ -11,7 +10,8 @@ import {
     RefreshCw,
     Plus,
     Pencil,
-    Trash2
+    Trash2,
+    Search
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth';
@@ -26,6 +26,13 @@ import {
 
 import { getApiErrorMessage } from '../services/api';
 import { getNoteHtml } from '../utils/noteContent';
+import {
+    buildNoteSearchIndex,
+    filterAndSortNotes,
+    NOTE_SORT_OPTIONS,
+    DEFAULT_NOTE_SORT
+} from '../utils/noteFilters';
+import type { NoteSort } from '../utils/noteFilters';
 
 import type { Note, NoteInput } from '../types';
 
@@ -59,6 +66,21 @@ function DashboardSession() {
     const [error, setError] = useState('');
     const [actionError, setActionError] = useState('');
     const [refreshCount, setRefreshCount] = useState(0);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [sortOrder, setSortOrder] = useState<NoteSort>(DEFAULT_NOTE_SORT);
+
+    const searchIndex = useMemo(() => buildNoteSearchIndex(notes), [notes]);
+    const visibleNotes = useMemo(
+        () => filterAndSortNotes(searchIndex, searchQuery, sortOrder),
+        [searchIndex, searchQuery, sortOrder]
+    );
+
+    const filtersDisabled = loading || Boolean(error);
+
+    function resetFilters(): void {
+        setSearchQuery('');
+        setSortOrder(DEFAULT_NOTE_SORT);
+    }
 
     const [showNoteForm, setShowNoteForm] = useState(false);
 
@@ -375,6 +397,61 @@ function DashboardSession() {
                 >
                     <h2>All Notes</h2>
 
+                    <div className="notes-filter-bar">
+                        <label className="notes-filter-field">
+                            <span>Search notes</span>
+                            <span className="notes-search-input">
+                                <Search size={18} aria-hidden="true" />
+                                <input
+                                    type="search"
+                                    placeholder="Search title or content"
+                                    value={searchQuery}
+                                    onChange={(event) => setSearchQuery(event.target.value)}
+                                    disabled={filtersDisabled}
+                                />
+                            </span>
+                        </label>
+
+                        <label className="notes-filter-field notes-sort-field">
+                            <span>Sort by</span>
+                            <select
+                                value={sortOrder}
+                                onChange={(event) => {
+                                    const option = NOTE_SORT_OPTIONS.find(
+                                        (item) => item.value === event.target.value
+                                    );
+                                    if (option) {
+                                        setSortOrder(option.value);
+                                    }
+                                }}
+                                disabled={filtersDisabled}
+                            >
+                                {NOTE_SORT_OPTIONS.map((option) => (
+                                    <option key={option.value} value={option.value}>
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <button
+                            type="button"
+                            className="reset-note-filters"
+                            onClick={resetFilters}
+                            disabled={filtersDisabled || (
+                                searchQuery === '' && sortOrder === DEFAULT_NOTE_SORT
+                            )}
+                        >
+                            Reset filters
+                        </button>
+                    </div>
+
+                    {!loading && !error && (
+                        <p className="notes-result-count" role="status">
+                            Showing {visibleNotes.length} of {notes.length} notes
+                        </p>
+                    )}
+
                     {actionError && (
                         <div
                             className="dashboard-error note-action-error"
@@ -425,10 +502,18 @@ function DashboardSession() {
                             )}
 
                         </div>
+                    ) : visibleNotes.length === 0 ? (
+                        <div className="empty-notes">
+                            <div className="empty-icon">
+                                <Search size={38} aria-hidden="true" />
+                            </div>
+                            <h3>No matching notes</h3>
+                            <p>Try another search or reset your filters.</p>
+                        </div>
                     ) : (
                         <div className="notes-grid">
 
-                            {notes.map((note) => (
+                            {visibleNotes.map((note) => (
                                 <article
                                     className="note-card"
                                     key={note.id}
