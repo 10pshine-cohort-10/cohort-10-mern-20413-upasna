@@ -226,3 +226,13 @@ per category and 40 per tag, with a maximum of 10 input tags. Duplicate tags
 are removed case-insensitively while preserving first spelling. Category
 navigation can group case-insensitively on the client. All writes require
 JWT authentication and an owned note. No new dependencies are required.
+
+## Account profile API
+
+All three routes require a valid Bearer token. The account is selected from the authenticated user ID, never a client-supplied user ID.
+
+- `GET /api/auth/profile`: ID, name, email and creation timestamp.
+- `PATCH /api/auth/profile`: accepts `name`, `email` and `currentPassword`.
+- `PATCH /api/auth/profile/password`: accepts `currentPassword` and `newPassword`.
+
+The existing users table is sufficient; no schema migration is needed. Passwords are hashed with bcrypt. Current-password verification is required for both mutations; the conditional update prevents a stale verified password from authorizing a write after a concurrent password change. Duplicate email returns 409; an incorrect current password returns 403. Existing JWTs remain valid until their normal expiration (up to 24 hours); changing a password does not revoke already issued tokens.

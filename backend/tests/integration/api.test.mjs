@@ -753,4 +753,51 @@ integrationSuite('Notes App API Integration Tests', function () {
         expect(list.body.notes[0].category).to.equal(null);
         expect(list.body.notes[0].tags).to.deep.equal([]);
     });
+
+    it('requires authentication for all profile operations', async function () {
+        const client = request(getApp());
+        expect((await client.get('/api/auth/profile')).status).to.equal(401);
+        expect((await client.patch('/api/auth/profile').send({})).status).to.equal(401);
+        expect((await client.patch('/api/auth/profile/password').send({})).status).to.equal(401);
+    });
+
+    it('reads and updates only the authenticated profile and rejects invalid or duplicate details', async function () {
+        const owner = await createAccount();
+        const other = await createAccount();
+        const client = request(getApp());
+        const url = '/api/auth/profile';
+        const before = await client.get(url).set('Authorization', owner.token);
+        expect(before.status).to.equal(200);
+        expect(before.body.profile).to.have.all.keys('id', 'name', 'email', 'created_at');
+        expect(before.body.profile.id).to.equal(owner.id);
+        const input = { name: 'Updated User', email: 'changed-' + owner.id + '@example.com', currentPassword: password };
+        const invalid = await client.patch(url).set('Authorization', owner.token).send({ ...input, email: 'bad' });
+        expect(invalid.status).to.equal(400);
+        const wrong = await client.patch(url).set('Authorization', owner.token).send({ ...input, currentPassword: 'WrongPass123!' });
+        expect(wrong.status).to.equal(403);
+        const duplicate = await client.patch(url).set('Authorization', owner.token).send({ ...input, email: other.email });
+        expect(duplicate.status).to.equal(409);
+        const updated = await client.patch(url).set('Authorization', owner.token).send({ ...input, id: other.id, name: ' Updated User ', email: input.email.toUpperCase() });
+        expect(updated.status).to.equal(200);
+        expect(updated.body.profile).to.deep.equal({ ...before.body.profile, name: input.name, email: input.email });
+        const saved = await client.get(url).set('Authorization', owner.token);
+        expect(saved.body.profile).to.deep.equal(updated.body.profile);
+        const untouched = await client.get(url).set('Authorization', other.token);
+        expect(untouched.body.profile.email).to.equal(other.email);
+        expect((await client.post('/api/auth/login').send({ email: owner.email, password })).status).to.equal(401);
+        expect((await client.post('/api/auth/login').send({ email: input.email, password })).status).to.equal(200);
+    });
+
+    it('changes passwords only after verifying the current password', async function () {
+        const owner = await createAccount();
+        const client = request(getApp());
+        const url = '/api/auth/profile/password';
+        const newPassword = 'UpdatedPass456!';
+        expect((await client.patch(url).set('Authorization', owner.token).send({ currentPassword: password, newPassword: 'short' })).status).to.equal(400);
+        expect((await client.patch(url).set('Authorization', owner.token).send({ currentPassword: 'WrongPass123!', newPassword })).status).to.equal(403);
+        const updated = await client.patch(url).set('Authorization', owner.token).send({ currentPassword: password, newPassword });
+        expect(updated.status).to.equal(200);
+        expect((await client.post('/api/auth/login').send({ email: owner.email, password })).status).to.equal(401);
+        expect((await client.post('/api/auth/login').send({ email: owner.email, password: newPassword })).status).to.equal(200);
+    });
 });

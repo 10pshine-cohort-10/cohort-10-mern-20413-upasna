@@ -37,7 +37,9 @@ const safeErrorMessages = new Set([
     'Failed to update note.',
     'Failed to delete note.',
     'Failed to change note pin status.',
-    'Failed to organize note.'
+    'Failed to organize note.',
+    'Failed to retrieve profile.',
+    'Failed to update profile.'
 ]);
 
 // Known database error codes
@@ -92,7 +94,7 @@ const sanitizeException = (error) => {
 
     for (const line of (error.stack || '').split('\n')) {
         const match = line.trim().match(
-            /[\\/]src[\\/](models[\\/](?:userModel|noteModel)\.js|controllers[\\/](?:authController|noteController)\.js|middleware[\\/]authMiddleware\.js|config[\\/](?:database|jwt)\.js|server\.js):(\d+):(\d+)\)?$/
+            /[\\/]src[\\/](models[\\/](?:userModel|noteModel|profileModel)\.js|controllers[\\/](?:authController|noteController|profileController)\.js|middleware[\\/]authMiddleware\.js|config[\\/](?:database|jwt)\.js|server\.js):(\d+):(\d+)\)?$/
         );
 
         if (match) {
