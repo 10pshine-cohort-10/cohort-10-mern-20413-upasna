@@ -14,6 +14,7 @@ import { useAuth } from './hooks/useAuth';
 import { RegisterPage } from './pages/RegisterPage';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 import './App.css';
 
@@ -55,6 +56,7 @@ function App() {
                             path="/dashboard"
                             element={<DashboardPage />}
                         />
+                        <Route path="/profile" element={<ProfilePage />} />
                     </Route>
 
                     <Route

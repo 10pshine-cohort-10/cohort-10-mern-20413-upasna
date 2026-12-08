@@ -16,6 +16,7 @@ import {
 } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 
 import { DashboardPage } from '../src/pages/DashboardPage';
 import { useAuth } from '../src/hooks/useAuth';
@@ -136,7 +137,7 @@ describe('Dashboard and notes functionality', () => {
 
     test('displays user information and saved notes', async () => {
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         expect(
             await screen.findByRole('heading', {
@@ -166,7 +167,7 @@ describe('Dashboard and notes functionality', () => {
             notesResponse([])
         );
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         expect(
             await screen.findByRole('heading', {
@@ -200,7 +201,7 @@ describe('Dashboard and notes functionality', () => {
             note: newNote
         });
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         await screen.findByRole('heading', {
             name: 'Test Note'
@@ -267,7 +268,7 @@ describe('Dashboard and notes functionality', () => {
             message: 'Note updated successfully!'
         });
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         await screen.findByRole('heading', {
             name: 'Test Note'
@@ -320,7 +321,7 @@ describe('Dashboard and notes functionality', () => {
         jest.spyOn(window, 'confirm')
             .mockReturnValue(false);
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         await screen.findByRole('heading', {
             name: 'Test Note'
@@ -362,7 +363,7 @@ describe('Dashboard and notes functionality', () => {
             message: 'Note deleted successfully!'
         });
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         await screen.findByRole('heading', {
             name: 'Test Note'
@@ -392,7 +393,7 @@ describe('Dashboard and notes functionality', () => {
             new Error('Unable to retrieve notes.')
         );
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         expect(
             await screen.findByRole('alert')
@@ -409,7 +410,7 @@ describe('Dashboard and notes functionality', () => {
             new Error('Unable to save note.')
         );
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         await screen.findByRole('heading', {
             name: 'Test Note'
@@ -454,7 +455,7 @@ describe('Dashboard and notes functionality', () => {
             }
         });
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         await waitFor(() => {
             expect(mockedLogout)
@@ -466,7 +467,7 @@ describe('Dashboard and notes functionality', () => {
 
         const user = userEvent.setup();
 
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
 
         await screen.findByRole('heading', {
             name: 'Test Note'
@@ -527,7 +528,7 @@ describe.each(['create', 'update', 'delete'] as const)(
                     mockedDelete.mockReturnValueOnce(pending);
                 }
 
-                const { rerender } = render(<DashboardPage />);
+                const { rerender } = render(<DashboardPage />, { wrapper: MemoryRouter });
 
                 await screen.findByRole('heading', {
                     name: 'Test Note'
@@ -676,7 +677,7 @@ describe('Dashboard search and sorting', () => {
 
     async function renderSearchNotes() {
         mockedGetNotes.mockResolvedValue(notesResponse(searchNotes));
-        const result = render(<DashboardPage />);
+        const result = render(<DashboardPage />, { wrapper: MemoryRouter });
         await screen.findByRole('heading', { name: 'Alpha' });
         return result;
     }
@@ -756,7 +757,7 @@ describe('Dashboard search and sorting', () => {
             searchNotes[0],
             searchNotes[1]
         ]));
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         await screen.findByRole('heading', { name: 'Alpha' });
 
         expect(displayedTitles()).toEqual(['Zebra', 'Alpha', 'Middle']);
@@ -819,7 +820,7 @@ describe('Persistent note pinning', () => {
     test('places pinned notes first and sorts within each group', async () => {
         const user = userEvent.setup();
         mockedGetNotes.mockResolvedValue(notesResponse([plain, pinned, pinnedAlpha]));
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         await screen.findByRole('heading', { name: pinned.title });
         await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'title-asc');
         expect(screen.getAllByRole('article').map(card => within(card).getByRole('heading').textContent))
@@ -831,7 +832,7 @@ describe('Persistent note pinning', () => {
     test('searches across groups without showing empty pinned sections', async () => {
         const user = userEvent.setup();
         mockedGetNotes.mockResolvedValue(notesResponse([plain, pinned]));
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         await screen.findByRole('heading', { name: pinned.title });
         const search = screen.getByRole('searchbox', { name: 'Search notes' });
         await user.type(search, 'ordinary');
@@ -846,7 +847,7 @@ describe('Persistent note pinning', () => {
         mockedGetNotes.mockResolvedValueOnce(notesResponse([note]))
             .mockResolvedValue(notesResponse([{ ...note, is_pinned: value ? 1 : 0 }]));
         mockedPin.mockResolvedValue(pinSuccess);
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         await screen.findByRole('heading', { name: note.title });
         await user.click(screen.getByRole('button', { name: `${value ? 'Pin' : 'Unpin'} ${note.title}` }));
         expect(mockedPin).toHaveBeenCalledWith(note.id, value, token);
@@ -859,7 +860,7 @@ describe('Persistent note pinning', () => {
         const user = userEvent.setup();
         mockedGetNotes.mockResolvedValue(notesResponse([plain]));
         mockedPin.mockRejectedValue(new Error('Unable to pin note.'));
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         await user.click(await screen.findByRole('button', { name: `Pin ${plain.title}` }));
         expect(await screen.findByRole('alert')).toHaveTextContent('Unable to pin note.');
         expect(screen.getByRole('button', { name: `Pin ${plain.title}` })).toBeEnabled();
@@ -872,7 +873,7 @@ describe('Persistent note pinning', () => {
         const pending = new Promise<typeof pinSuccess>(resolve => { resolvePin = resolve; });
         mockedGetNotes.mockResolvedValue(notesResponse([plain]));
         mockedPin.mockReturnValue(pending);
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         const button = await screen.findByRole('button', { name: `Pin ${plain.title}` });
         await user.click(button);
         expect(button).toBeDisabled();
@@ -890,7 +891,7 @@ describe('Persistent note pinning', () => {
         const pending = new Promise<never>((_, reject) => { rejectPin = reject; });
         mockedGetNotes.mockResolvedValue(notesResponse([plain]));
         mockedPin.mockReturnValue(pending);
-        const { rerender } = render(<DashboardPage />);
+        const { rerender } = render(<DashboardPage />, { wrapper: MemoryRouter });
         await user.click(await screen.findByRole('button', { name: `Pin ${plain.title}` }));
         if (changed) {
             mockedAuth.mockReturnValue({
@@ -920,7 +921,7 @@ describe('Note organization', () => {
     test('filters by category and tag together, then resets', async () => {
         const user = userEvent.setup();
         mockedGetNotes.mockResolvedValue(notesResponse([organized, other]));
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         await user.click(await screen.findByRole('button', { name: 'Filter category University' }));
         expect(screen.getByRole('heading', { name: organized.title })).toBeInTheDocument();
         expect(screen.queryByRole('heading', { name: other.title })).not.toBeInTheDocument();
@@ -935,7 +936,7 @@ describe('Note organization', () => {
     test('creates a note with normalized category and tags', async () => {
         const user = userEvent.setup();
         mockedCreate.mockResolvedValue({ success: true, message: 'Created', note: { ...testNote, category: 'Work', tags: ['Task'] } });
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         await screen.findByRole('heading', { name: testNote.title });
         await user.click(screen.getByRole('button', { name: 'New Note' }));
         await user.type(screen.getByLabelText('Note title'), 'New organized note');
@@ -949,7 +950,7 @@ describe('Note organization', () => {
         mockedGetNotes.mockResolvedValueOnce(notesResponse([organized]))
             .mockResolvedValue(notesResponse([{ ...organized, category: null, tags: [] }]));
         mockedOrganization.mockResolvedValue({ success: true, message: 'Labels saved' });
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         await user.click(await screen.findByRole('button', { name: 'Filter category University' }));
         await user.click(screen.getByRole('button', { name: 'Filter tag FYP' }));
         await user.click(screen.getByRole('button', { name: `Organize ${organized.title}` }));
@@ -970,7 +971,7 @@ describe('Note organization', () => {
         const user = userEvent.setup();
         mockedGetNotes.mockResolvedValue(notesResponse([organized]));
         mockedOrganization.mockRejectedValue(new Error('Label update failed.'));
-        render(<DashboardPage />);
+        render(<DashboardPage />, { wrapper: MemoryRouter });
         await user.click(await screen.findByRole('button', { name: `Organize ${organized.title}` }));
         await user.click(screen.getByRole('button', { name: 'Save labels' }));
         expect(await screen.findByRole('alert')).toHaveTextContent('Label update failed.');

@@ -82,6 +82,11 @@ beforeEach(() => {
 });
 
 describe('Application routing', () => {
+    test('protects the profile page when logged out', async () => {
+        renderApp('/profile');
+        expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+        expect(window.location.pathname).toBe('/login');
+    });
 
     test('redirects home page to login when logged out', async () => {
 

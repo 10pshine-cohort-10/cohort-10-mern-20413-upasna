@@ -1,0 +1,24 @@
+.profile-page { max-width: 1100px; margin: auto; padding: clamp(20px, 4vw, 56px); color: #342d3a; }
+.profile-back { display: inline-flex; align-items: center; gap: 8px; color: #7f3656; font-weight: 600; margin-bottom: 20px; }
+.profile-heading h1 { margin: 0; letter-spacing: -.04em; }
+.profile-heading p, .profile-overview p, .profile-hint { color: #685e70; }
+.profile-overview { display: flex; gap: 18px; align-items: center; padding: 22px; margin-top: 24px; border-radius: 16px; background: linear-gradient(110deg, #fceaf2, #f2edfa 60%, #edf5fc); border: 1px solid #e7dfea; overflow-wrap: anywhere; }
+.profile-avatar { flex: 0 0 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: #f4dce9; color: #a14f70; }
+.profile-overview h2, .profile-overview p { margin: 0 0 6px; }
+.profile-overview small { color: #685e70; }
+.profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+.profile-card { background: white; border: 1px solid #e7dfea; border-radius: 14px; padding: 24px; }
+.profile-card h2 { display: flex; gap: 8px; align-items: center; margin: 0 0 20px; font-size: 1.12rem; color: #7f3656; }
+.profile-security h2 { color: #604180; }
+.profile-card fieldset { display: grid; gap: 10px; min-width: 0; border: 0; padding: 0; margin: 0; }
+.profile-card label { font-size: .9rem; font-weight: 600; }
+.profile-card input { width: 100%; min-width: 0; background: #fbf8fb; padding: 11px; border: 1px solid #c6bbc9; border-radius: 8px; color: #342d3a; margin-bottom: 6px; }
+.profile-primary { background: #a14f70; color: white; border: 0; border-radius: 9px; padding: 12px 16px; font-weight: 600; }
+.profile-primary:hover:not(:disabled) { background: #7f3656; }
+.profile-card :disabled { cursor: not-allowed; opacity: .7; }
+.profile-page :focus-visible, .profile-nav-link:focus-visible { outline: 2px solid #a14f70; outline-offset: 3px; }
+.profile-error { background: #fff0f2; border: 1px solid #edb6c1; color: #922e44; padding: 12px; border-radius: 8px; margin: 12px 0; }
+.profile-login-notice { background: #eee5fa; color: #604180; padding: 12px; border-radius: 8px; }
+.profile-nav-link { display: flex; align-items: center; gap: 10px; }
+.profile-nav-link:hover { background: #f0e2ef; color: #7f3656; }
+@media (max-width: 720px) { .profile-grid { grid-template-columns: 1fr; } .profile-card { padding: 18px; } }

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
+import { Link } from 'react-router-dom';
 
 import {
     BookOpen,
@@ -509,6 +510,9 @@ function DashboardSession() {
                 </nav>
 
                 <div className="sidebar-bottom">
+                    <Link to="/profile" className="sidebar-item profile-nav-link">
+                        <UserRound size={20} aria-hidden="true" /> My Profile
+                    </Link>
 
                     <div className="user-profile">
 

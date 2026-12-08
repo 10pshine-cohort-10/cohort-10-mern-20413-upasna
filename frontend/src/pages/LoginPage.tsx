@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import {
     BookOpen,
@@ -14,9 +14,12 @@ import { useAuth } from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/api';
 
 import '../styles/auth.css';
+import '../styles/profile.css';
 
 export function LoginPage() {
     const { login } = useAuth();
+    const location = useLocation();
+    const profileUpdated = location.state?.profileUpdated === true;
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -84,6 +87,12 @@ export function LoginPage() {
                         Sign in to access your personal workspace.
                     </p>
                 </div>
+
+                {profileUpdated && (
+                    <p className="profile-login-notice" role="status">
+                        Account updated. Please sign in with your updated details.
+                    </p>
+                )}
 
                 {error && (
                     <div className="auth-error" role="alert">
