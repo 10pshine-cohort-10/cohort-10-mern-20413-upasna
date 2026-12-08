@@ -1,6 +1,6 @@
 import { describe, expect, jest, test, beforeEach } from '@jest/globals';
 import api from '../src/services/api';
-import { setNotePinned } from '../src/services/noteService';
+import { setNotePinned, setNoteOrganization } from '../src/services/noteService';
 
 jest.mock('../src/services/api', () => ({
     __esModule: true,
@@ -26,4 +26,13 @@ describe('Note pin API service', () => {
         patch.mockRejectedValue(error);
         await expect(setNotePinned(42, true, 'test-token')).rejects.toBe(error);
     });
+});
+
+
+test('sends complete organization assignment with authentication', async () => {
+    const labels = { category: 'Work', tags: ['Tasks'] };
+    const data = { success: true, message: 'Labels saved' };
+    patch.mockResolvedValue({ data });
+    await expect(setNoteOrganization(42, labels, 'test-token')).resolves.toEqual(data);
+    expect(patch).toHaveBeenCalledWith('/notes/42/organization', labels, { headers: { Authorization: 'Bearer test-token' } });
 });

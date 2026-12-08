@@ -41,12 +41,19 @@ export interface Note {
     content: string | null;
     // Missing only when using a backend version before the pinning migration.
     is_pinned?: 0 | 1;
+    category?: string | null;
+    tags?: string[];
     created_at: string;
     updated_at: string;
 }
 
 // Create and update note request
-export interface NoteInput {
+export interface NoteOrganization {
+    category: string | null;
+    tags: string[];
+}
+
+export interface NoteInput extends Partial<NoteOrganization> {
     title: string;
     content: string;
 }
@@ -58,6 +65,8 @@ export interface CreatedNote {
     title: string;
     content: string;
     is_pinned?: 0 | 1;
+    category?: string | null;
+    tags?: string[];
 }
 
 // Create note response

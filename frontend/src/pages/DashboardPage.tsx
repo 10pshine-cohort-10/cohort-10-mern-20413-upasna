@@ -13,18 +13,23 @@ import {
     Trash2,
     Search,
     Pin,
-    PinOff
+    PinOff,
+    Tags,
+    Folder
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth';
 import { NoteForm } from '../components/NoteForm';
+import { NoteOrganizationForm } from '../components/NoteOrganizationForm';
+import { collectLabels, labelKey, matchesOrganization } from '../utils/noteOrganization';
 
 import {
     getAllNotes,
     createNote,
     updateNote,
     deleteNote,
-    setNotePinned
+    setNotePinned,
+    setNoteOrganization
 } from '../services/noteService';
 
 import { getApiErrorMessage } from '../services/api';
@@ -37,7 +42,7 @@ import {
 } from '../utils/noteFilters';
 import type { NoteSort } from '../utils/noteFilters';
 
-import type { Note, NoteInput } from '../types';
+import type { Note, NoteInput, NoteOrganization } from '../types';
 
 import '../styles/dashboard.css';
 
@@ -72,10 +77,16 @@ function DashboardSession() {
     const [searchQuery, setSearchQuery] = useState('');
     const [sortOrder, setSortOrder] = useState<NoteSort>(DEFAULT_NOTE_SORT);
 
+    const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+    const [tagFilter, setTagFilter] = useState<string | null>(null);
+    const [organizingNote, setOrganizingNote] = useState<Note | null>(null);
+    const categories = useMemo(() => collectLabels(notes.flatMap(note => note.category ? [note.category] : [])), [notes]);
+    const tags = useMemo(() => collectLabels(notes.flatMap(note => note.tags ?? [])), [notes]);
     const searchIndex = useMemo(() => buildNoteSearchIndex(notes), [notes]);
     const visibleNotes = useMemo(
-        () => filterAndSortNotes(searchIndex, searchQuery, sortOrder),
-        [searchIndex, searchQuery, sortOrder]
+        () => filterAndSortNotes(searchIndex, searchQuery, sortOrder)
+            .filter(note => matchesOrganization(note, categoryFilter, tagFilter)),
+        [searchIndex, searchQuery, sortOrder, categoryFilter, tagFilter]
     );
 
     const pinnedNotes = visibleNotes.filter((note) => note.is_pinned === 1);
@@ -86,6 +97,8 @@ function DashboardSession() {
     function resetFilters(): void {
         setSearchQuery('');
         setSortOrder(DEFAULT_NOTE_SORT);
+        setCategoryFilter(null);
+        setTagFilter(null);
     }
 
     const [showNoteForm, setShowNoteForm] = useState(false);
@@ -222,7 +235,7 @@ function DashboardSession() {
         note: Note
     ): Promise<void> {
 
-        if (deletingId !== null || pinningId !== null || showNoteForm) {
+        if (actionsDisabled) {
             return;
         }
 
@@ -314,6 +327,24 @@ function DashboardSession() {
         }
     }
 
+    async function handleSaveOrganization(organization: NoteOrganization): Promise<void> {
+        if (!token || !organizingNote) return;
+        try {
+            await setNoteOrganization(organizingNote.id, organization, token);
+            if (!sessionActive.current) return;
+            setOrganizingNote(null);
+            refreshNotes();
+        } catch (error) {
+            if (!sessionActive.current) return;
+            if (axios.isAxiosError(error) && error.response?.status === 401) {
+                logout();
+                return;
+            }
+            if (error instanceof Error) throw error;
+            throw new Error('Unable to save labels.', { cause: error });
+        }
+    }
+
     function formatDate(date: string): string {
         const parsedDate = new Date(date);
 
@@ -329,7 +360,7 @@ function DashboardSession() {
     }
 
     const actionsDisabled =
-        loading || showNoteForm || deletingId !== null || pinningId !== null;
+        loading || showNoteForm || organizingNote !== null || deletingId !== null || pinningId !== null;
 
     function getNoteStatus(note: Note): string {
         if (deletingId === note.id) {
@@ -355,6 +386,11 @@ function DashboardSession() {
                     </div>
 
                     <div className="note-card-actions">
+                        <button type="button" className="note-edit-button" aria-label={`Organize ${note.title}`}
+                            title="Edit category and tags" disabled={actionsDisabled}
+                            onClick={() => { setActionError(''); setOrganizingNote(note); }}>
+                            <Tags size={17} />
+                        </button>
                         <button
                             type="button"
                             className="note-pin-button"
@@ -397,6 +433,12 @@ function DashboardSession() {
                 </div>
 
                 <h3>{note.title}</h3>
+                {(note.category || Boolean(note.tags?.length)) && (
+                    <div className="note-labels" aria-label="Note labels">
+                        {note.category && <span className="note-category-badge"><Folder size={13} aria-hidden="true" />{note.category}</span>}
+                        {(note.tags ?? []).map(tag => <span className="note-tag-badge" key={labelKey(tag)}>#{tag}</span>)}
+                    </div>
+                )}
 
                 {/* Content is sanitized before rendering */}
                 <div
@@ -432,10 +474,31 @@ function DashboardSession() {
                 </div>
 
                 <nav aria-label="Workspace navigation">
-                    <div className="sidebar-item active">
-                        <LayoutGrid size={20} />
-                        <span>My Notes</span>
-                    </div>
+                    <button type="button" className={`sidebar-item ${categoryFilter === null && tagFilter === null ? 'active' : ''}`}
+                        onClick={resetFilters} aria-pressed={categoryFilter === null && tagFilter === null} disabled={filtersDisabled}>
+                        <LayoutGrid size={20} /> My Notes
+                    </button>
+                    <div className="sidebar-label organization-label">CATEGORIES</div>
+                    <button type="button" className={`sidebar-item ${categoryFilter === '' ? 'active' : ''}`}
+                        aria-pressed={categoryFilter === ''} disabled={filtersDisabled}
+                        onClick={() => setCategoryFilter(previous => previous === '' ? null : '')}>
+                        <Folder size={17} /> Uncategorized
+                    </button>
+                    {categories.map(category => (
+                        <button key={labelKey(category)} type="button" className={`sidebar-item ${categoryFilter === labelKey(category) ? 'active' : ''}`}
+                            aria-label={`Filter category ${category}`} aria-pressed={categoryFilter === labelKey(category)} disabled={filtersDisabled}
+                            onClick={() => setCategoryFilter(previous => previous === labelKey(category) ? null : labelKey(category))}>
+                            <Folder size={17} /><span>{category}</span>
+                        </button>
+                    ))}
+                    {tags.length > 0 && <div className="sidebar-label organization-label">TAGS</div>}
+                    {tags.map(tag => (
+                        <button key={labelKey(tag)} type="button" className={`sidebar-item ${tagFilter === labelKey(tag) ? 'active' : ''}`}
+                            aria-label={`Filter tag ${tag}`} aria-pressed={tagFilter === labelKey(tag)} disabled={filtersDisabled}
+                            onClick={() => setTagFilter(previous => previous === labelKey(tag) ? null : labelKey(tag))}>
+                            <Tags size={17} /><span>{tag}</span>
+                        </button>
+                    ))}
                 </nav>
 
                 <div className="sidebar-bottom">
@@ -520,10 +583,14 @@ function DashboardSession() {
                     <NoteForm
                         key={editingNote?.id ?? 'new'}
                         note={editingNote ?? undefined}
+                        categories={categories}
                         onSave={handleSaveNote}
                         onCancel={closeNoteForm}
                     />
                 )}
+
+                {organizingNote && <NoteOrganizationForm key={organizingNote.id} note={organizingNote}
+                    categories={categories} onSave={handleSaveOrganization} onCancel={() => setOrganizingNote(null)} />}
 
                 <section
                     className="notes-section"
@@ -573,13 +640,16 @@ function DashboardSession() {
                             className="reset-note-filters"
                             onClick={resetFilters}
                             disabled={filtersDisabled || (
-                                searchQuery === '' && sortOrder === DEFAULT_NOTE_SORT
+                                searchQuery === '' && sortOrder === DEFAULT_NOTE_SORT && categoryFilter === null && tagFilter === null
                             )}
                         >
                             Reset filters
                         </button>
                     </div>
 
+                    {(categoryFilter !== null || tagFilter !== null) && (
+                        <p className="active-organization-filter">{categoryFilter !== null && `Category: ${categoryFilter || 'Uncategorized'}`}{categoryFilter !== null && tagFilter !== null && ' · '}{tagFilter !== null && `Tag: ${tagFilter}`}</p>
+                    )}
                     {!loading && !error && (
                         <p className="notes-result-count" role="status">
                             Showing {visibleNotes.length} of {notes.length} notes
@@ -623,7 +693,7 @@ function DashboardSession() {
                                 appear here.
                             </p>
 
-                            {!showNoteForm && (
+                            {!showNoteForm && !organizingNote && (
                                 <button
                                     type="button"
                                     className="primary-note-button"

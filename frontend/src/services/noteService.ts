@@ -2,6 +2,7 @@ import api from './api';
 
 import type {
     NoteInput,
+    NoteOrganization,
     CreateNoteResponse,
     NotesResponse,
     NoteResponse,
@@ -167,5 +168,23 @@ export async function setNotePinned(
         }
 
         throw new Error('Note pin request failed.', { cause: error });
+    }
+}
+
+// Replace a note's labels without changing content or pin status.
+export async function setNoteOrganization(
+    noteId: number,
+    organization: NoteOrganization,
+    token: string
+): Promise<MessageResponse> {
+    try {
+        const response = await api.patch<MessageResponse>(
+            `/notes/${noteId}/organization`, organization,
+            { headers: getAuthHeaders(token) }
+        );
+        return response.data;
+    } catch (error) {
+        if (error instanceof Error) throw error;
+        throw new Error('Note organization request failed.', { cause: error });
     }
 }

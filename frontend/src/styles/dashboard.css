@@ -572,3 +572,16 @@
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+/* Category and tag navigation */
+button.sidebar-item { width: 100%; border: 0; background: transparent; text-align: left; font: inherit; }
+button.sidebar-item:hover:not(:disabled), button.sidebar-item.active { background: #eef2ff; color: #4f46e5; }
+button.sidebar-item:disabled { opacity: .6; cursor: not-allowed; }
+.sidebar-item svg { flex-shrink: 0; }
+.sidebar-item span { min-width: 0; overflow-wrap: anywhere; }
+.organization-label { margin-top: 22px; }
+.note-labels { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.note-category-badge, .note-tag-badge { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow-wrap: anywhere; padding: 4px 8px; border-radius: 6px; font-size: .75rem; }
+.note-category-badge { background: #e0e7ff; color: #3730a3; }
+.note-tag-badge { background: #f1f5f9; color: #475569; }
+.active-organization-filter { color: #4338ca; font-size: .875rem; overflow-wrap: anywhere; }

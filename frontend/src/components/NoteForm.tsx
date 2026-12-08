@@ -1,10 +1,11 @@
-
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { Save, X } from 'lucide-react';
 
 import { RichTextEditor } from './RichTextEditor';
+import { OrganizationFields } from './OrganizationFields';
+import { normalizeOrganization } from '../utils/noteOrganization';
 import { getApiErrorMessage } from '../services/api';
 
 import type { Note, NoteInput } from '../types';
@@ -13,12 +14,14 @@ import '../styles/note-form.css';
 
 interface NoteFormProps {
     note?: Note;
+    categories?: string[];
     onSave: (input: NoteInput) => Promise<void>;
     onCancel: () => void;
 }
 
 export function NoteForm({
     note,
+    categories = [],
     onSave,
     onCancel
 }: NoteFormProps) {
@@ -27,6 +30,8 @@ export function NoteForm({
     const [content, setContent] = useState(note?.content ?? '');
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const [category, setCategory] = useState('');
+    const [tags, setTags] = useState('');
 
     const isEditing = note !== undefined;
 
@@ -57,6 +62,16 @@ export function NoteForm({
             title: cleanTitle,
             content
         };
+
+        if (!isEditing) {
+            try {
+                const labels = normalizeOrganization(category, tags);
+                if (labels.category !== null || labels.tags.length > 0) Object.assign(input, labels);
+            } catch (error) {
+                setError(getApiErrorMessage(error));
+                return;
+            }
+        }
 
         const requestSize = new TextEncoder()
             .encode(JSON.stringify(input)).length;
@@ -153,6 +168,9 @@ export function NoteForm({
                     />
 
                 </div>
+
+                {!isEditing && <OrganizationFields category={category} tags={tags} categories={categories}
+                    onCategoryChange={setCategory} onTagsChange={setTags} disabled={saving} />}
 
                 <div className="note-form-actions">
 

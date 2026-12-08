@@ -1,4 +1,3 @@
-
 .dashboard-header-actions {
     display: flex;
     align-items: center;
@@ -157,3 +156,5 @@
         flex: 1;
     }
 }
+
+.note-form-group .organization-tags-input { min-height: 86px; }
