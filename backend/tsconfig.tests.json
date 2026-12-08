@@ -9,6 +9,7 @@
     "include":  [
                     "src/**/*.js",
                     "src/**/*.d.ts",
+                    "database/migrate-note-pinning.js",
                     "tests/controllers/*.test.mjs",
                     "tests/middleware/*.test.mjs",
                     "tests/models/*.test.mjs",

@@ -1,4 +1,3 @@
-
 -- =====================================================
 -- Notes App Database Schema
 -- 10Pearls SHINE Internship - Cohort 10
@@ -46,6 +45,7 @@ CREATE TABLE IF NOT EXISTS notes (
     user_id INT NOT NULL,
     title VARCHAR(255) NOT NULL,
     content LONGTEXT DEFAULT NULL,
+    is_pinned TINYINT UNSIGNED NOT NULL DEFAULT 0,
 
     created_at TIMESTAMP NOT NULL
         DEFAULT CURRENT_TIMESTAMP,

@@ -1,4 +1,3 @@
-
 import { expect } from 'chai';
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
@@ -547,5 +546,101 @@ integrationSuite('Notes App API Integration Tests', function () {
                 'Please enter a valid email address.'
             );
         }
+    });
+
+
+    it('persists pin and unpin status without changing note content or modification time', async function () {
+        const owner = await createAccount();
+        const created = await request(getApp()).post('/api/notes')
+            .set('Authorization', owner.token).send({ title: 'Pin test', content: 'Keep this' });
+        expect(created.status).to.equal(201);
+        expect(created.body.note.is_pinned).to.equal(0);
+        const path = '/api/notes/' + created.body.note.id;
+        const original = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(original.status).to.equal(200);
+        expect(original.body.note.is_pinned).to.equal(0);
+
+        for (const pinned of [true, true, false, false]) {
+            const changed = await request(getApp()).patch(path + '/pin')
+                .set('Authorization', owner.token).send({ is_pinned: pinned });
+            expect(changed.status).to.equal(200);
+            const current = await request(getApp()).get(path).set('Authorization', owner.token);
+            expect(current.status).to.equal(200);
+            expect(current.body.note).to.deep.equal({ ...original.body.note, is_pinned: pinned ? 1 : 0 });
+            const list = await request(getApp()).get('/api/notes').set('Authorization', owner.token);
+            expect(list.status).to.equal(200);
+            expect(list.body.notes).to.deep.equal([current.body.note]);
+        }
+    });
+
+    it('rejects unauthorized, cross-user, and missing-note pin requests', async function () {
+        const owner = await createAccount();
+        const other = await createAccount();
+        const created = await request(getApp()).post('/api/notes')
+            .set('Authorization', owner.token).send({ title: 'Private pin test' });
+        expect(created.status).to.equal(201);
+        const path = '/api/notes/' + created.body.note.id;
+        const unauthenticated = await request(getApp()).patch(path + '/pin').send({ is_pinned: true });
+        expect(unauthenticated.status).to.equal(401);
+        const denied = await request(getApp()).patch(path + '/pin')
+            .set('Authorization', other.token).send({ is_pinned: true });
+        expect(denied.status).to.equal(404);
+        expect(denied.body).to.deep.equal({ success: false, message: 'Note not found.' });
+        const missing = await request(getApp()).patch('/api/notes/2147483647/pin')
+            .set('Authorization', owner.token).send({ is_pinned: true });
+        expect(missing.status).to.equal(404);
+        expect(missing.body).to.deep.equal(denied.body);
+        const current = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(current.status).to.equal(200);
+        expect(current.body.note.is_pinned).to.equal(0);
+    });
+
+    it('rejects invalid pin values and malformed IDs without changing stored status', async function () {
+        const owner = await createAccount();
+        const created = await request(getApp()).post('/api/notes')
+            .set('Authorization', owner.token).send({ title: 'Invalid pin test' });
+        expect(created.status).to.equal(201);
+        const path = '/api/notes/' + created.body.note.id;
+        for (const body of [{}, { is_pinned: 1 }, { is_pinned: 'true' }, { is_pinned: null }]) {
+            const invalid = await request(getApp()).patch(path + '/pin')
+                .set('Authorization', owner.token).send(body);
+            expect(invalid.status).to.equal(400);
+        }
+        const malformed = await request(getApp()).patch(path + 'suffix/pin')
+            .set('Authorization', owner.token).send({ is_pinned: true });
+        expect(malformed.status).to.equal(400);
+        const current = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(current.status).to.equal(200);
+        expect(current.body.note.is_pinned).to.equal(0);
+    });
+
+    it('migrates legacy notes in the isolated test database without losing data', async function () {
+        const owner = await createAccount();
+        const created = await request(getApp()).post('/api/notes')
+            .set('Authorization', owner.token).send({ title: 'Legacy note', content: 'Preserve me' });
+        expect(created.status).to.equal(201);
+        const path = '/api/notes/' + created.body.note.id;
+        const original = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(original.status).to.equal(200);
+
+        /** @type {typeof import('../../src/config/notePinMigration.js')} */
+        const { migrateNotePinning } = require('../../src/config/notePinMigration');
+        const connection = await getDatabase().getConnection();
+        try {
+            const [selected] = /** @type {[Array<import('mysql2').RowDataPacket & { database_name: string }>, import('mysql2').FieldPacket[]]} */ (
+                await connection.query('SELECT DATABASE() AS database_name')
+            );
+            expect(selected[0].database_name).to.equal(testDatabase);
+            expect(await migrateNotePinning(connection)).to.equal(false);
+            // Recreate the legacy column layout only inside the disposable test schema.
+            await connection.query('ALTER TABLE notes DROP COLUMN is_pinned');
+            expect(await migrateNotePinning(connection)).to.equal(true);
+            expect(await migrateNotePinning(connection)).to.equal(false);
+        } finally {
+            connection.release();
+        }
+        const restored = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(restored.status).to.equal(200);
+        expect(restored.body.note).to.deep.equal(original.body.note);
     });
 });

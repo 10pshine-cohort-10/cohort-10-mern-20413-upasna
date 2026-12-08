@@ -1,4 +1,3 @@
-
 const noteService = require('../services/noteService');
 
 /** @typedef {import('express').Response} Response */
@@ -314,10 +313,90 @@ const removeNote = async (req, res, next) => {
     }
 };
 
+// Set a note's pin status
+/**
+ * @param {import('express').Request<NoteParams, {}, NoteBody>} req
+ * @param {Response} res
+ * @param {NextFunction} next
+ * @returns {Promise<Response | void>}
+ */
+const setNotePinned = async (req, res, next) => {
+    try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Access denied. Please log in first.'
+            });
+        }
+
+        const noteId = parseNoteId(req.params.id);
+
+        if (noteId === undefined) {
+            req.log.warn({
+                event: 'note_pin_failed',
+                userId: req.user.id,
+                reason: 'invalid_note_id'
+            }, 'Invalid note ID');
+
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid note ID.'
+            });
+        }
+
+        const result = await noteService.setNotePinned(
+            String(noteId),
+            req.user.id,
+            req.body
+        );
+
+        if (result.kind === 'invalid') {
+            req.log.warn({
+                event: 'note_pin_failed',
+                userId: req.user.id,
+                reason: 'invalid_input'
+            }, 'Note pin change rejected');
+
+            return res.status(400).json({
+                success: false,
+                message: result.message
+            });
+        }
+
+        if (result.kind === 'notFound') {
+            req.log.warn({
+                event: 'note_pin_failed',
+                userId: req.user.id,
+                reason: 'not_found_or_not_owned'
+            }, 'Note pin change rejected');
+
+            return res.status(404).json({
+                success: false,
+                message: result.message
+            });
+        }
+
+        req.log.info({
+            event: 'note_pin_changed',
+            userId: req.user.id,
+            noteId
+        }, 'Note pin status changed successfully');
+
+        return res.status(200).json({
+            success: true,
+            message: 'Note pin status changed successfully!'
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     createNote,
     getAllNotes,
     getSingleNote,
     editNote,
-    removeNote
+    removeNote,
+    setNotePinned
 };

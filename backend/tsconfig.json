@@ -1,4 +1,3 @@
-
 {
     "compilerOptions": {
         "target": "ES2022",
@@ -15,7 +14,8 @@
     },
     "include": [
         "src/**/*.js",
-        "src/**/*.d.ts"
+        "src/**/*.d.ts",
+        "database/migrate-note-pinning.js"
     ],
     "exclude": [
         "node_modules"

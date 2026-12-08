@@ -1,4 +1,3 @@
-
 const noteModel = require('../models/noteModel');
 
 /** @typedef {import('../types').NoteBody} NoteBody */
@@ -253,10 +252,48 @@ const removeNote = async (noteId, userId) => {
     }
 };
 
+// Validate and persist the requested pin status.
+/**
+ * @param {string} noteId
+ * @param {number} userId
+ * @param {NoteBody} body
+ * @returns {Promise<UpdateResult>}
+ */
+const setNotePinned = async (noteId, userId, body) => {
+    try {
+        const pinned = body?.is_pinned;
+
+        if (typeof pinned !== 'boolean') {
+            return {
+                kind: 'invalid',
+                message: 'is_pinned must be a boolean.'
+            };
+        }
+
+        const updated = await noteModel.setNotePinned(noteId, userId, pinned);
+
+        if (!updated) {
+            return {
+                kind: 'notFound',
+                message: 'Note not found.'
+            };
+        }
+
+        return { kind: 'success' };
+    } catch (error) {
+        if (error instanceof Error) {
+            throw error;
+        }
+
+        throw new Error('Note pin operation failed.', { cause: error });
+    }
+};
+
 module.exports = {
     createNote,
     getAllNotes,
     getSingleNote,
     editNote,
-    removeNote
+    removeNote,
+    setNotePinned
 };

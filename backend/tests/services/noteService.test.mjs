@@ -11,7 +11,7 @@ const noteModel = require('../../src/models/noteModel');
 
 /**
  * Adapt a checked plain-object fixture to the MySQL row contract.
- * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'created_at' | 'updated_at'>} row
+ * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'is_pinned' | 'created_at' | 'updated_at'>} row
  * @returns {import('../../src/types/index.js').NoteRow}
  */
 function asNoteRow(row) {
@@ -25,7 +25,8 @@ describe('Note Service Unit Tests', function () {
         getNotesByUser: noteModel.getNotesByUser,
         getNoteById: noteModel.getNoteById,
         updateNote: noteModel.updateNote,
-        deleteNote: noteModel.deleteNote
+        deleteNote: noteModel.deleteNote,
+        setNotePinned: noteModel.setNotePinned
     };
 
     const userId = 1;
@@ -40,6 +41,7 @@ describe('Note Service Unit Tests', function () {
         id: 10,
         user_id: userId,
         ...validNote,
+        is_pinned: /** @type {const} */ (0),
         created_at: new Date(),
         updated_at: new Date()
     });
@@ -128,7 +130,8 @@ describe('Note Service Unit Tests', function () {
                     id: 10,
                     user_id: id,
                     title,
-                    content
+                    content,
+                    is_pinned: 0
                 };
             };
 
@@ -150,7 +153,8 @@ describe('Note Service Unit Tests', function () {
                     id: 10,
                     user_id: id,
                     title,
-                    content
+                    content,
+                    is_pinned: 0
                 };
             };
 
@@ -169,7 +173,8 @@ describe('Note Service Unit Tests', function () {
                 id: 10,
                 user_id: id,
                 title,
-                content
+                content,
+                is_pinned: 0
             });
 
             const result = await noteService.createNote(userId, {
@@ -187,7 +192,8 @@ describe('Note Service Unit Tests', function () {
                 id: 10,
                 user_id: id,
                 title,
-                content
+                content,
+                is_pinned: 0
             });
 
             const result = await noteService.createNote(userId, {
@@ -440,6 +446,47 @@ describe('Note Service Unit Tests', function () {
                 noteService.removeNote(noteId, userId),
                 error => error === databaseError
             );
+        });
+    });
+
+
+    describe('setNotePinned()', function () {
+        it('rejects missing and non-boolean pin status before reaching the model', async function () {
+            for (const value of [undefined, null, 0, 1, 'true', [], {}]) {
+                expect(await noteService.setNotePinned(noteId, userId, { is_pinned: value }))
+                    .to.deep.equal({ kind: 'invalid', message: 'is_pinned must be a boolean.' });
+            }
+        });
+
+        for (const pinned of [true, false]) {
+            it(`passes ${pinned} and the owner ID to the model`, async function () {
+                noteModel.setNotePinned = async (id, ownerId, value) => {
+                    expect([id, ownerId, value]).to.deep.equal([noteId, userId, pinned]);
+                    return true;
+                };
+                expect(await noteService.setNotePinned(noteId, userId, { is_pinned: pinned }))
+                    .to.deep.equal({ kind: 'success' });
+            });
+        }
+
+        it('returns notFound when the owner-scoped update matches no note', async function () {
+            noteModel.setNotePinned = async () => false;
+            expect(await noteService.setNotePinned(noteId, userId, { is_pinned: true }))
+                .to.deep.equal({ kind: 'notFound', message: 'Note not found.' });
+        });
+
+        it('preserves model exceptions', async function () {
+            const failure = new Error('Simulated pin failure');
+            noteModel.setNotePinned = async () => { throw failure; };
+            await assert.rejects(noteService.setNotePinned(noteId, userId, { is_pinned: true }), error => error === failure);
+        });
+
+        it('wraps non-Error failures', async function () {
+            noteModel.setNotePinned = async () => { throw 'Simulated failure'; };
+            await assert.rejects(noteService.setNotePinned(noteId, userId, { is_pinned: true }), error => {
+                assert.ok(error instanceof Error);
+                return error.cause === 'Simulated failure';
+            });
         });
     });
 });

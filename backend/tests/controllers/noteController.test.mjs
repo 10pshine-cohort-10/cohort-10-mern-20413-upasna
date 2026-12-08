@@ -11,7 +11,7 @@ const noteService = require('../../src/services/noteService');
 
 /**
  * Adapt a checked plain-object fixture to the MySQL row contract.
- * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'created_at' | 'updated_at'>} row
+ * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'is_pinned' | 'created_at' | 'updated_at'>} row
  * @returns {import('../../src/types/index.js').NoteRow}
  */
 function asNoteRow(row) {
@@ -28,6 +28,7 @@ const testNote = asNoteRow({
     user_id: 1,
     title: 'Test Note',
     content: '<p>Test content</p>',
+    is_pinned: /** @type {const} */ (0),
     created_at: new Date('2026-01-01T00:00:00Z'),
     updated_at: new Date('2026-01-01T00:00:00Z')
 });
@@ -36,7 +37,8 @@ const createdNote = {
     id: testNote.id,
     user_id: testNote.user_id,
     title: testNote.title,
-    content: '<p>Test content</p>'
+    content: '<p>Test content</p>',
+    is_pinned: /** @type {const} */ (0)
 };
 
 const noteBody = {
@@ -54,7 +56,7 @@ function createContext(authenticated = true) {
     const req = {
         user: authenticated ? testUser : undefined,
         params: { id: '10' },
-        body: { ...noteBody },
+        body: /** @type {import('../../src/types/index.js').NoteBody} */ ({ ...noteBody }),
 
         log: {
             /** @param {Record<string, unknown>} data @param {string} message */
@@ -121,7 +123,8 @@ describe('Note Controller Unit Tests', function () {
         getAllNotes: noteService.getAllNotes,
         getSingleNote: noteService.getSingleNote,
         editNote: noteService.editNote,
-        removeNote: noteService.removeNote
+        removeNote: noteService.removeNote,
+        setNotePinned: noteService.setNotePinned
     };
 
     beforeEach(function () {
@@ -502,5 +505,52 @@ describe('Note Controller Unit Tests', function () {
                 );
             });
         }
+    });
+
+
+    describe('setNotePinned()', function () {
+        it('returns 400 for a malformed note ID before calling the service', async function () {
+            const context = createContext();
+            context.req.params.id = '10suffix';
+            await executeController('setNotePinned', context);
+            expect(context.res.statusCode).to.equal(400);
+            expect(context.res.body).to.deep.equal({ success: false, message: 'Invalid note ID.' });
+            expect(context.errors).to.be.empty;
+        });
+
+        it('returns 400 for invalid pin input', async function () {
+            noteService.setNotePinned = async () => ({ kind: 'invalid', message: 'is_pinned must be a boolean.' });
+            const context = createContext();
+            await executeController('setNotePinned', context);
+            expect(context.res.statusCode).to.equal(400);
+            expect(context.res.body).to.deep.equal({ success: false, message: 'is_pinned must be a boolean.' });
+            expect(context.errors).to.be.empty;
+        });
+
+        it('returns the same 404 for missing and non-owned notes', async function () {
+            noteService.setNotePinned = async () => ({ kind: 'notFound', message: 'Note not found.' });
+            const context = createContext();
+            await executeController('setNotePinned', context);
+            expect(context.res.statusCode).to.equal(404);
+            expect(context.res.body).to.deep.equal({ success: false, message: 'Note not found.' });
+            expect(context.errors).to.be.empty;
+        });
+
+        it('passes the validated ID, owner and body and logs success', async function () {
+            const context = createContext();
+            context.req.body = { is_pinned: true };
+            noteService.setNotePinned = async (id, userId, body) => {
+                expect([id, userId, body]).to.deep.equal(['10', testUser.id, { is_pinned: true }]);
+                return { kind: 'success' };
+            };
+            await executeController('setNotePinned', context);
+            expect(context.res.statusCode).to.equal(200);
+            expect(context.res.body).to.deep.equal({ success: true, message: 'Note pin status changed successfully!' });
+            expect(context.logs).to.deep.include({
+                level: 'info', event: 'note_pin_changed', userId: testUser.id,
+                noteId: 10, message: 'Note pin status changed successfully'
+            });
+            expect(context.errors).to.be.empty;
+        });
     });
 });

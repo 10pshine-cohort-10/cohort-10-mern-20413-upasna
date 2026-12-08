@@ -1,4 +1,3 @@
-
 # Notes App - Database Documentation
 
 ## 1. Overview
@@ -110,6 +109,7 @@ Stores private notes associated with registered users.
 | user_id | INT | Foreign key, NOT NULL |
 | title | VARCHAR(255) | NOT NULL |
 | content | LONGTEXT | Nullable |
+| is_pinned | TINYINT UNSIGNED | NOT NULL, default 0 (unpinned), 1 (pinned) |
 | created_at | TIMESTAMP | Automatic creation time |
 | updated_at | TIMESTAMP | Automatic update time |
 
@@ -182,3 +182,21 @@ using appropriate database migrations.
 
 Existing application data should be backed up before
 performing database structure changes.
+
+### Migration: note pinning
+
+For an existing local database, stop the backend and back up the database
+before running this command from the backend directory:
+
+    node database/migrate-note-pinning.js --apply
+
+The script uses the configured local DB_NAME and adds the is_pinned column
+only if it is missing. It does not drop or recreate tables. Existing notes
+default to unpinned. New installations already have the column in schema.sql.
+Run migrations one at a time; the database user needs ALTER permission.
+
+Pin status is persisted through PATCH /api/notes/:id/pin with JSON
+`{"is_pinned": true}` or `{"is_pinned": false}`. The route requires JWT
+authentication and verifies note ownership. Note responses expose the stored
+numeric flag (0 or 1). Pinning leaves the content and updated_at unchanged;
+the frontend groups pinned notes separately from normal sorting.

@@ -1,4 +1,3 @@
-
 const mysql = require('mysql2/promise');
 require('dotenv').config();
 
@@ -22,6 +21,8 @@ const db = mysql.createPool({
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     port: dbPort,
+    // Count matched rows even when an update does not change a value.
+    flags: ['FOUND_ROWS'],
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0

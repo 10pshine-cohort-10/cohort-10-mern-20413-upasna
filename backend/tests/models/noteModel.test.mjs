@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const require = createRequire(import.meta.url);
 
-/** @type {import('../helpers/testDoubles.js').DatabaseDouble<Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'created_at' | 'updated_at'>>} */
+/** @type {import('../helpers/testDoubles.js').DatabaseDouble<Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'is_pinned' | 'created_at' | 'updated_at'>>} */
 const db = require('../../src/config/database');
 /** @type {typeof import('../../src/models/noteModel.js')} */
 const noteModel = require('../../src/models/noteModel');
@@ -21,6 +21,7 @@ describe('Note Model Unit Tests', function () {
         user_id: userId,
         title: 'Test Note',
         content: '<p>Test content</p>',
+        is_pinned: /** @type {const} */ (0),
         created_at: new Date(),
         updated_at: new Date()
     };
@@ -69,7 +70,8 @@ describe('Note Model Unit Tests', function () {
                 id: 10,
                 user_id: userId,
                 title: testNote.title,
-                content: testNote.content
+                content: testNote.content,
+                is_pinned: 0
             });
         });
 
@@ -425,6 +427,36 @@ describe('Note Model Unit Tests', function () {
                     return true;
                 }
             );
+        });
+    });
+
+
+    describe('setNotePinned()', function () {
+        for (const pinned of [true, false]) {
+            it(`sets pin status to ${pinned} for the owner only`, async function () {
+                db.execute = async (sql, parameters) => {
+                    expect(sql).to.match(/SET\s+is_pinned\s*=\s*\?/i);
+                    expect(sql).to.include('updated_at = updated_at');
+                    expect(sql).to.match(/WHERE\s+id\s*=\s*\?\s+AND\s+user_id\s*=\s*\?/i);
+                    expect(parameters).to.deep.equal([pinned ? 1 : 0, noteId, userId]);
+                    return [{ affectedRows: 1 }, []];
+                };
+                expect(await noteModel.setNotePinned(noteId, userId, pinned)).to.equal(true);
+            });
+        }
+
+        it('returns false for unavailable notes', async function () {
+            db.execute = async () => [{ affectedRows: 0 }, []];
+            expect(await noteModel.setNotePinned(noteId, userId, true)).to.equal(false);
+        });
+
+        it('preserves the database error as the cause', async function () {
+            const failure = new Error('Simulated pin failure');
+            db.execute = async () => { throw failure; };
+            await assert.rejects(noteModel.setNotePinned(noteId, userId, true), error => {
+                assert.ok(error instanceof Error);
+                return error.message === 'Failed to change note pin status.' && error.cause === failure;
+            });
         });
     });
 });

@@ -1,4 +1,3 @@
-
 const db = require('../config/database');
 
 /** @typedef {import('../types').NoteRow} NoteRow */
@@ -26,7 +25,8 @@ const createNote = async (userId, title, content) => {
             id: result.insertId,
             user_id: userId,
             title,
-            content
+            content,
+            is_pinned: 0
         };
 
     } catch (error) {
@@ -135,10 +135,37 @@ const deleteNote = async (noteId, userId) => {
     }
 };
 
+// Set pin status without changing the note's content modification time.
+/**
+ * @param {string} noteId
+ * @param {number} userId
+ * @param {boolean} pinned
+ * @returns {Promise<boolean>}
+ */
+const setNotePinned = async (noteId, userId, pinned) => {
+    try {
+        const [result] = /** @type {[ResultSetHeader, FieldPacket[]]} */ (
+            await db.execute(
+                `UPDATE notes
+                 SET is_pinned = ?, updated_at = updated_at
+                 WHERE id = ? AND user_id = ?`,
+                [pinned ? 1 : 0, noteId, userId]
+            )
+        );
+
+        return result.affectedRows > 0;
+    } catch (error) {
+        throw new Error('Failed to change note pin status.', {
+            cause: error
+        });
+    }
+};
+
 module.exports = {
     createNote,
     getNotesByUser,
     getNoteById,
     updateNote,
-    deleteNote
+    deleteNote,
+    setNotePinned
 };

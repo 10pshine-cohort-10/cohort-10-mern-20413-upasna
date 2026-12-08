@@ -1,4 +1,3 @@
-
 import type { RowDataPacket } from 'mysql2';
 
 // Authenticated user information stored in JWT
@@ -33,6 +32,7 @@ export interface LoginBody {
 export interface NoteBody {
     title?: unknown;
     content?: unknown;
+    is_pinned?: unknown;
 }
 
 // User record returned from MySQL
@@ -56,6 +56,7 @@ export interface NoteRow extends RowDataPacket {
     user_id: number;
     title: string;
     content: string | null;
+    is_pinned: 0 | 1;
     created_at: Date;
     updated_at: Date;
 }
@@ -66,6 +67,7 @@ export interface CreatedNote {
     user_id: number;
     title: string;
     content: string;
+    is_pinned: 0 | 1;
 }
 
 // Note route parameters
