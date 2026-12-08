@@ -1,4 +1,3 @@
-
 import api from './api';
 
 import type {
@@ -145,5 +144,28 @@ export async function deleteNote(
         throw new Error('Note deletion request failed.', {
             cause: error
         });
+    }
+}
+
+// Persist a note's pin status without changing its content
+export async function setNotePinned(
+    noteId: number,
+    pinned: boolean,
+    token: string
+): Promise<MessageResponse> {
+    try {
+        const response = await api.patch<MessageResponse>(
+            `/notes/${noteId}/pin`,
+            { is_pinned: pinned },
+            { headers: getAuthHeaders(token) }
+        );
+
+        return response.data;
+    } catch (error) {
+        if (error instanceof Error) {
+            throw error;
+        }
+
+        throw new Error('Note pin request failed.', { cause: error });
     }
 }

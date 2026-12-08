@@ -11,7 +11,9 @@ import {
     Plus,
     Pencil,
     Trash2,
-    Search
+    Search,
+    Pin,
+    PinOff
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth';
@@ -21,7 +23,8 @@ import {
     getAllNotes,
     createNote,
     updateNote,
-    deleteNote
+    deleteNote,
+    setNotePinned
 } from '../services/noteService';
 
 import { getApiErrorMessage } from '../services/api';
@@ -75,6 +78,9 @@ function DashboardSession() {
         [searchIndex, searchQuery, sortOrder]
     );
 
+    const pinnedNotes = visibleNotes.filter((note) => note.is_pinned === 1);
+    const otherNotes = visibleNotes.filter((note) => note.is_pinned !== 1);
+
     const filtersDisabled = loading || Boolean(error);
 
     function resetFilters(): void {
@@ -89,6 +95,8 @@ function DashboardSession() {
 
     const [deletingId, setDeletingId] =
         useState<number | null>(null);
+
+    const [pinningId, setPinningId] = useState<number | null>(null);
 
     useEffect(() => {
         let active = true;
@@ -214,7 +222,7 @@ function DashboardSession() {
         note: Note
     ): Promise<void> {
 
-        if (deletingId !== null || showNoteForm) {
+        if (deletingId !== null || pinningId !== null || showNoteForm) {
             return;
         }
 
@@ -266,6 +274,46 @@ function DashboardSession() {
         }
     }
 
+    async function handleTogglePin(note: Note): Promise<void> {
+        if (actionsDisabled) {
+            return;
+        }
+
+        if (!token) {
+            logout();
+            return;
+        }
+
+        setPinningId(note.id);
+        setActionError('');
+
+        try {
+            await setNotePinned(note.id, note.is_pinned !== 1, token);
+
+            if (!sessionActive.current) {
+                return;
+            }
+
+            // Re-fetch the server state rather than assume persistence succeeded.
+            refreshNotes();
+        } catch (error) {
+            if (!sessionActive.current) {
+                return;
+            }
+
+            if (axios.isAxiosError(error) && error.response?.status === 401) {
+                logout();
+                return;
+            }
+
+            setActionError(getApiErrorMessage(error));
+        } finally {
+            if (sessionActive.current) {
+                setPinningId(null);
+            }
+        }
+    }
+
     function formatDate(date: string): string {
         const parsedDate = new Date(date);
 
@@ -281,7 +329,93 @@ function DashboardSession() {
     }
 
     const actionsDisabled =
-        loading || showNoteForm || deletingId !== null;
+        loading || showNoteForm || deletingId !== null || pinningId !== null;
+
+    function getNoteStatus(note: Note): string {
+        if (deletingId === note.id) {
+            return 'Deleting...';
+        }
+        if (pinningId === note.id) {
+            return 'Updating pin...';
+        }
+        return `Updated ${formatDate(note.updated_at)}`;
+    }
+
+    function renderNoteCard(note: Note) {
+        return (
+            <article
+                className={note.is_pinned === 1 ? 'note-card note-card-pinned' : 'note-card'}
+                key={note.id}
+            >
+
+                <div className="note-card-header">
+
+                    <div className="note-card-icon">
+                        <FileText size={21} />
+                    </div>
+
+                    <div className="note-card-actions">
+                        <button
+                            type="button"
+                            className="note-pin-button"
+                            aria-label={`${note.is_pinned === 1 ? 'Unpin' : 'Pin'} ${note.title}`}
+                            title={note.is_pinned === 1 ? 'Unpin note' : 'Pin note'}
+                            onClick={() => void handleTogglePin(note)}
+                            disabled={actionsDisabled}
+                        >
+                            {note.is_pinned === 1 ? <PinOff size={17} /> : <Pin size={17} />}
+                        </button>
+
+                        <button
+                            type="button"
+                            className="note-edit-button"
+                            aria-label={`Edit ${note.title}`}
+                            title="Edit note"
+                            onClick={() =>
+                                openEditForm(note)
+                            }
+                            disabled={actionsDisabled}
+                        >
+                            <Pencil size={17} />
+                        </button>
+
+                        <button
+                            type="button"
+                            className="note-delete-button"
+                            aria-label={`Delete ${note.title}`}
+                            title="Delete note"
+                            onClick={() =>
+                                void handleDeleteNote(note)
+                            }
+                            disabled={actionsDisabled}
+                        >
+                            <Trash2 size={17} />
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <h3>{note.title}</h3>
+
+                {/* Content is sanitized before rendering */}
+                <div
+                    className="note-preview formatted-note"
+                    dangerouslySetInnerHTML={{
+                        __html: getNoteHtml(
+                            note.content ||
+                            'No content yet.'
+                        )
+                    }}
+                />
+
+                <div className="note-date">
+                    {getNoteStatus(note)}
+                </div>
+
+            </article>
+        );
+    }
 
     return (
         <div className="dashboard-layout">
@@ -511,76 +645,19 @@ function DashboardSession() {
                             <p>Try another search or reset your filters.</p>
                         </div>
                     ) : (
-                        <div className="notes-grid">
-
-                            {visibleNotes.map((note) => (
-                                <article
-                                    className="note-card"
-                                    key={note.id}
-                                >
-
-                                    <div className="note-card-header">
-
-                                        <div className="note-card-icon">
-                                            <FileText size={21} />
-                                        </div>
-
-                                        <div className="note-card-actions">
-
-                                            <button
-                                                type="button"
-                                                className="note-edit-button"
-                                                aria-label={`Edit ${note.title}`}
-                                                title="Edit note"
-                                                onClick={() =>
-                                                    openEditForm(note)
-                                                }
-                                                disabled={actionsDisabled}
-                                            >
-                                                <Pencil size={17} />
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                className="note-delete-button"
-                                                aria-label={`Delete ${note.title}`}
-                                                title="Delete note"
-                                                onClick={() =>
-                                                    void handleDeleteNote(note)
-                                                }
-                                                disabled={actionsDisabled}
-                                            >
-                                                <Trash2 size={17} />
-                                            </button>
-
-                                        </div>
-
-                                    </div>
-
-                                    <h3>{note.title}</h3>
-
-                                    {/* Content is sanitized before rendering */}
-                                    <div
-                                        className="note-preview formatted-note"
-                                        dangerouslySetInnerHTML={{
-                                            __html: getNoteHtml(
-                                                note.content ||
-                                                'No content yet.'
-                                            )
-                                        }}
-                                    />
-
-                                    <div className="note-date">
-                                        {deletingId === note.id
-                                            ? 'Deleting...'
-                                            : `Updated ${formatDate(
-                                                note.updated_at
-                                            )}`}
-                                    </div>
-
-                                </article>
-                            ))}
-
+                        <div className="notes-groups">
+                            {pinnedNotes.length > 0 && (
+                                <section aria-label="Pinned notes" className="note-group">
+                                    <h3 className="note-group-title"><Pin size={16} aria-hidden="true" /> Pinned Notes</h3>
+                                    <div className="notes-grid">{pinnedNotes.map(renderNoteCard)}</div>
+                                </section>
+                            )}
+                            {otherNotes.length > 0 && (
+                                <section aria-label="Other notes" className="note-group">
+                                    {pinnedNotes.length > 0 && <h3 className="note-group-title">Other Notes</h3>}
+                                    <div className="notes-grid">{otherNotes.map(renderNoteCard)}</div>
+                                </section>
+                            )}
                         </div>
                     )}
 

@@ -522,3 +522,53 @@
         flex: auto;
     }
 }
+
+/* Persistent note pinning */
+.notes-groups {
+    display: grid;
+    gap: 28px;
+}
+
+.note-group-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 14px;
+    color: #475569;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.note-card-pinned {
+    border-color: #a5b4fc;
+    border-top: 3px solid #6366f1;
+    padding-top: 20px;
+}
+
+.note-pin-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 7px;
+    border: none;
+    border-radius: 7px;
+    color: #475569;
+    background: #f1f5f9;
+}
+
+.note-card-pinned .note-pin-button {
+    color: #4f46e5;
+    background: #e0e7ff;
+}
+
+.note-pin-button:hover:not(:disabled) {
+    color: #4338ca;
+    background: #c7d2fe;
+}
+
+.note-pin-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

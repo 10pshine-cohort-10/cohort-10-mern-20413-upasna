@@ -24,7 +24,8 @@ import {
     getAllNotes,
     createNote,
     updateNote,
-    deleteNote
+    deleteNote,
+    setNotePinned
 } from '../src/services/noteService';
 
 import type { Note, NotesResponse } from '../src/types';
@@ -39,7 +40,8 @@ jest.mock('../src/services/noteService', () => ({
     getAllNotes: jest.fn(),
     createNote: jest.fn(),
     updateNote: jest.fn(),
-    deleteNote: jest.fn()
+    deleteNote: jest.fn(),
+    setNotePinned: jest.fn()
 }));
 
 // Mock API error messages
@@ -77,6 +79,7 @@ const mockedGetNotes = jest.mocked(getAllNotes);
 const mockedCreate = jest.mocked(createNote);
 const mockedUpdate = jest.mocked(updateNote);
 const mockedDelete = jest.mocked(deleteNote);
+const mockedPin = jest.mocked(setNotePinned);
 
 const mockedLogout = jest.fn<() => void>();
 
@@ -93,6 +96,7 @@ const testNote = {
     user_id: 1,
     title: 'Test Note',
     content: 'This is a test note.',
+    is_pinned: 0 as const,
     created_at: '2026-12-06T12:00:00.000Z',
     updated_at: '2026-12-06T12:00:00.000Z'
 };
@@ -800,5 +804,108 @@ describe('Dashboard search and sorting', () => {
         expect(screen.getByRole('searchbox', { name: 'Search notes' })).toHaveValue('');
         expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('updated-desc');
         expect(displayedTitles()).toEqual(['Second User Note']);
+    });
+});
+
+describe('Persistent note pinning', () => {
+    const pinned: Note = { ...testNote, id: 20, title: 'Zebra pinned', is_pinned: 1 };
+    const pinnedAlpha: Note = { ...testNote, id: 21, title: 'Alpha pinned', is_pinned: 1 };
+    const plain: Note = { ...testNote, id: 22, title: 'Aardvark ordinary', is_pinned: 0 };
+    const pinSuccess = { success: true as const, message: 'Note pin status changed successfully!' };
+
+    test('places pinned notes first and sorts within each group', async () => {
+        const user = userEvent.setup();
+        mockedGetNotes.mockResolvedValue(notesResponse([plain, pinned, pinnedAlpha]));
+        render(<DashboardPage />);
+        await screen.findByRole('heading', { name: pinned.title });
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'title-asc');
+        expect(screen.getAllByRole('article').map(card => within(card).getByRole('heading').textContent))
+            .toEqual([pinnedAlpha.title, pinned.title, plain.title]);
+        expect(within(screen.getByRole('region', { name: 'Pinned notes' })).getAllByRole('article')).toHaveLength(2);
+        expect(within(screen.getByRole('region', { name: 'Other notes' })).getAllByRole('article')).toHaveLength(1);
+    });
+
+    test('searches across groups without showing empty pinned sections', async () => {
+        const user = userEvent.setup();
+        mockedGetNotes.mockResolvedValue(notesResponse([plain, pinned]));
+        render(<DashboardPage />);
+        await screen.findByRole('heading', { name: pinned.title });
+        const search = screen.getByRole('searchbox', { name: 'Search notes' });
+        await user.type(search, 'ordinary');
+        expect(screen.queryByRole('region', { name: 'Pinned notes' })).not.toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 2 notes');
+        expect(screen.getByRole('heading', { name: plain.title })).toBeInTheDocument();
+    });
+
+    test.each([true, false])('persists requested pin status %s and reloads notes', async (value) => {
+        const user = userEvent.setup();
+        const note: Note = { ...plain, is_pinned: value ? 0 : 1 };
+        mockedGetNotes.mockResolvedValueOnce(notesResponse([note]))
+            .mockResolvedValue(notesResponse([{ ...note, is_pinned: value ? 1 : 0 }]));
+        mockedPin.mockResolvedValue(pinSuccess);
+        render(<DashboardPage />);
+        await screen.findByRole('heading', { name: note.title });
+        await user.click(screen.getByRole('button', { name: `${value ? 'Pin' : 'Unpin'} ${note.title}` }));
+        expect(mockedPin).toHaveBeenCalledWith(note.id, value, token);
+        await screen.findByRole('button', { name: `${value ? 'Unpin' : 'Pin'} ${note.title}` });
+        expect(mockedGetNotes).toHaveBeenCalledTimes(2);
+        expect(Boolean(screen.queryByRole('region', { name: 'Pinned notes' }))).toBe(value);
+    });
+
+    test('keeps existing pin status and reports a failed request', async () => {
+        const user = userEvent.setup();
+        mockedGetNotes.mockResolvedValue(notesResponse([plain]));
+        mockedPin.mockRejectedValue(new Error('Unable to pin note.'));
+        render(<DashboardPage />);
+        await user.click(await screen.findByRole('button', { name: `Pin ${plain.title}` }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Unable to pin note.');
+        expect(screen.getByRole('button', { name: `Pin ${plain.title}` })).toBeEnabled();
+        expect(mockedGetNotes).toHaveBeenCalledTimes(1);
+    });
+
+    test('disables note actions while a pin request is pending', async () => {
+        const user = userEvent.setup();
+        let resolvePin!: (value: typeof pinSuccess) => void;
+        const pending = new Promise<typeof pinSuccess>(resolve => { resolvePin = resolve; });
+        mockedGetNotes.mockResolvedValue(notesResponse([plain]));
+        mockedPin.mockReturnValue(pending);
+        render(<DashboardPage />);
+        const button = await screen.findByRole('button', { name: `Pin ${plain.title}` });
+        await user.click(button);
+        expect(button).toBeDisabled();
+        expect(screen.getByRole('button', { name: `Edit ${plain.title}` })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Refresh' })).toBeDisabled();
+        expect(mockedPin).toHaveBeenCalledTimes(1);
+        await act(async () => { resolvePin(pinSuccess); await pending; });
+        await waitFor(() => expect(mockedGetNotes).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.getByRole('button', { name: `Pin ${plain.title}` })).toBeEnabled());
+    });
+
+    test.each([true, false])('handles pin authentication failure safely (session changed: %s)', async (changed) => {
+        const user = userEvent.setup();
+        let rejectPin!: (reason: unknown) => void;
+        const pending = new Promise<never>((_, reject) => { rejectPin = reject; });
+        mockedGetNotes.mockResolvedValue(notesResponse([plain]));
+        mockedPin.mockReturnValue(pending);
+        const { rerender } = render(<DashboardPage />);
+        await user.click(await screen.findByRole('button', { name: `Pin ${plain.title}` }));
+        if (changed) {
+            mockedAuth.mockReturnValue({
+                user: { id: 2, name: 'Second User', email: 'second@example.com' },
+                token: 'second-token', isAuthenticated: true,
+                login: jest.fn<() => Promise<void>>(), logout: mockedLogout
+            });
+            mockedGetNotes.mockResolvedValue(notesResponse([{ ...plain, id: 30, user_id: 2, title: 'Second User Note' }]));
+            rerender(<DashboardPage />);
+            await screen.findByRole('heading', { name: 'Second User Note' });
+        }
+        await act(async () => {
+            rejectPin({ isAxiosError: true, response: { status: 401 } });
+            await pending.catch(() => undefined);
+        });
+        expect(mockedLogout).toHaveBeenCalledTimes(changed ? 0 : 1);
+        if (changed) {
+            expect(screen.getByRole('heading', { name: 'Second User Note' })).toBeInTheDocument();
+        }
     });
 });

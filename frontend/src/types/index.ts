@@ -1,4 +1,3 @@
-
 // Public user information
 export interface User {
     id: number;
@@ -40,6 +39,8 @@ export interface Note {
     user_id: number;
     title: string;
     content: string | null;
+    // Missing only when using a backend version before the pinning migration.
+    is_pinned?: 0 | 1;
     created_at: string;
     updated_at: string;
 }
@@ -56,6 +57,7 @@ export interface CreatedNote {
     user_id: number;
     title: string;
     content: string;
+    is_pinned?: 0 | 1;
 }
 
 // Create note response
