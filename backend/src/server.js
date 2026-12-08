@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const express = require('express');
@@ -36,7 +35,9 @@ const safeErrorMessages = new Set([
     'Failed to retrieve user notes.',
     'Failed to retrieve note.',
     'Failed to update note.',
-    'Failed to delete note.'
+    'Failed to delete note.',
+    'Failed to change note pin status.',
+    'Failed to organize note.'
 ]);
 
 // Known database error codes

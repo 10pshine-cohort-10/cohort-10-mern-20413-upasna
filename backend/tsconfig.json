@@ -15,7 +15,8 @@
     "include": [
         "src/**/*.js",
         "src/**/*.d.ts",
-        "database/migrate-note-pinning.js"
+        "database/migrate-note-pinning.js",
+        "database/migrate-note-organization.js"
     ],
     "exclude": [
         "node_modules"

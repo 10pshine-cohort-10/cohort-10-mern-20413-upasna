@@ -200,3 +200,29 @@ Pin status is persisted through PATCH /api/notes/:id/pin with JSON
 authentication and verifies note ownership. Note responses expose the stored
 numeric flag (0 or 1). Pinning leaves the content and updated_at unchanged;
 the frontend groups pinned notes separately from normal sorting.
+
+### Migration: note categories and tags
+
+For existing installations, stop the application and back up the database.
+Apply the pinning migration first if needed, then run from `backend`:
+
+    node database/migrate-note-organization.js --apply
+
+The migration adds only missing nullable fields: `category` (VARCHAR(60))
+and `tags_json` (TEXT containing a JSON array). It can be run again safely.
+Legacy notes have no category and expose an empty tags array. Existing users,
+notes, pin flags, and content timestamps are unchanged.
+
+Organization is per note rather than a separate category/tag catalog. The
+client derives available labels from the authenticated user's own notes.
+POST /api/notes accepts optional `category` and `tags`; omitted values default
+to `null` and `[]`. PATCH /api/notes/:id/organization replaces both fields
+and requires both values, e.g. `{"category":"University","tags":["FYP","Research"]}`.
+Clear them with `{"category":null,"tags":[]}`. GET and POST responses expose
+`category` and `tags` (not the internal `tags_json`). Normal PUT edits and pin
+operations preserve these fields; organization changes leave `updated_at`
+unchanged. Labels are trimmed, NFC-normalized, and limited to 60 characters
+per category and 40 per tag, with a maximum of 10 input tags. Duplicate tags
+are removed case-insensitively while preserving first spelling. Category
+navigation can group case-insensitively on the client. All writes require
+JWT authentication and an owned note. No new dependencies are required.

@@ -10,12 +10,12 @@ const noteService = require('../../src/services/noteService');
 const noteModel = require('../../src/models/noteModel');
 
 /**
- * Adapt a checked plain-object fixture to the MySQL row contract.
- * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'is_pinned' | 'created_at' | 'updated_at'>} row
+ * Construct a checked public note fixture.
+ * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'is_pinned' | 'category' | 'tags' | 'created_at' | 'updated_at'>} row
  * @returns {import('../../src/types/index.js').NoteRow}
  */
 function asNoteRow(row) {
-    return /** @type {import('../../src/types/index.js').NoteRow} */ (/** @type {unknown} */ (row));
+    return row;
 }
 
 describe('Note Service Unit Tests', function () {
@@ -26,7 +26,8 @@ describe('Note Service Unit Tests', function () {
         getNoteById: noteModel.getNoteById,
         updateNote: noteModel.updateNote,
         deleteNote: noteModel.deleteNote,
-        setNotePinned: noteModel.setNotePinned
+        setNotePinned: noteModel.setNotePinned,
+        setNoteOrganization: noteModel.setNoteOrganization
     };
 
     const userId = 1;
@@ -42,6 +43,8 @@ describe('Note Service Unit Tests', function () {
         user_id: userId,
         ...validNote,
         is_pinned: /** @type {const} */ (0),
+        category: null,
+        tags: [],
         created_at: new Date(),
         updated_at: new Date()
     });
@@ -131,7 +134,9 @@ describe('Note Service Unit Tests', function () {
                     user_id: id,
                     title,
                     content,
-                    is_pinned: 0
+                    is_pinned: 0,
+                    category: null,
+                    tags: []
                 };
             };
 
@@ -154,7 +159,9 @@ describe('Note Service Unit Tests', function () {
                     user_id: id,
                     title,
                     content,
-                    is_pinned: 0
+                    is_pinned: 0,
+                    category: null,
+                    tags: []
                 };
             };
 
@@ -174,7 +181,9 @@ describe('Note Service Unit Tests', function () {
                 user_id: id,
                 title,
                 content,
-                is_pinned: 0
+                is_pinned: 0,
+                category: null,
+                tags: []
             });
 
             const result = await noteService.createNote(userId, {
@@ -193,7 +202,9 @@ describe('Note Service Unit Tests', function () {
                 user_id: id,
                 title,
                 content,
-                is_pinned: 0
+                is_pinned: 0,
+                category: null,
+                tags: []
             });
 
             const result = await noteService.createNote(userId, {
@@ -487,6 +498,71 @@ describe('Note Service Unit Tests', function () {
                 assert.ok(error instanceof Error);
                 return error.cause === 'Simulated failure';
             });
+        });
+    });
+    describe('note organization', function () {
+        it('validates and normalizes organization on creation', async function () {
+            noteModel.createNote = async (id, title, content, labels) => {
+                expect(labels).to.deep.equal({ category: 'University', tags: ['FYP', 'Research'] });
+                return { id: 10, user_id: id, title, content, is_pinned: 0, ...labels };
+            };
+            const result = await noteService.createNote(userId, {
+                ...validNote, category: ' University ', tags: [' FYP ', 'fyp', 'Research']
+            });
+            assert.ok(result.kind === 'success');
+            expect(result.note.tags).to.deep.equal(['FYP', 'Research']);
+        });
+
+        it('uses unclassified defaults when creating without labels', async function () {
+            noteModel.createNote = async (id, title, content, labels) => {
+                expect(labels).to.deep.equal({ category: null, tags: [] });
+                return { id: 10, user_id: id, title, content, is_pinned: 0, ...labels };
+            };
+            expect((await noteService.createNote(userId, validNote)).kind).to.equal('success');
+        });
+
+        it('rejects invalid labels before touching the database', async function () {
+            const invalid = [
+                {}, { category: 'Work' }, { tags: [] }, { category: 1, tags: [] },
+                { category: '', tags: [] }, { category: 'a'.repeat(61), tags: [] },
+                { category: 'a\nb', tags: [] }, { category: null, tags: null },
+                { category: null, tags: 'work' }, { category: null, tags: [1] },
+                { category: null, tags: ['  '] }, { category: null, tags: ['a'.repeat(41)] },
+                { category: null, tags: Array(11).fill('tag') }
+            ];
+            for (const body of invalid) {
+                expect((await noteService.setNoteOrganization(noteId, userId, body)).kind).to.equal('invalid');
+            }
+            expect((await noteService.createNote(userId, { ...validNote, tags: [123] })).kind).to.equal('invalid');
+        });
+
+        it('normalizes duplicate tags and supports clearing labels', async function () {
+            const normalized = { category: 'Internship', tags: ['Work', 'Café'] };
+            noteModel.setNoteOrganization = async (id, owner, labels) => {
+                expect([id, owner, labels]).to.deep.equal([noteId, userId, normalized]);
+                return true;
+            };
+            expect(await noteService.setNoteOrganization(noteId, userId, {
+                category: ' Internship ', tags: ['Work', 'work', 'Cafe\u0301', 'Café']
+            })).to.deep.equal({ kind: 'success' });
+            noteModel.setNoteOrganization = async (id, owner, labels) => {
+                expect([id, owner, labels]).to.deep.equal([noteId, userId, { category: null, tags: [] }]);
+                return true;
+            };
+            expect(await noteService.setNoteOrganization(noteId, userId, { category: null, tags: [] }))
+                .to.deep.equal({ kind: 'success' });
+        });
+
+        it('returns notFound for unavailable notes', async function () {
+            noteModel.setNoteOrganization = async () => false;
+            expect(await noteService.setNoteOrganization(noteId, userId, { category: null, tags: [] }))
+                .to.deep.equal({ kind: 'notFound', message: 'Note not found.' });
+        });
+
+        it('propagates organization model errors', async function () {
+            const failure = new Error('Simulated failure');
+            noteModel.setNoteOrganization = async () => { throw failure; };
+            await assert.rejects(noteService.setNoteOrganization(noteId, userId, { category: null, tags: [] }), error => error === failure);
         });
     });
 });

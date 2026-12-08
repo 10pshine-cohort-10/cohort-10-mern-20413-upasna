@@ -10,12 +10,12 @@ const noteController = require('../../src/controllers/noteController');
 const noteService = require('../../src/services/noteService');
 
 /**
- * Adapt a checked plain-object fixture to the MySQL row contract.
- * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'is_pinned' | 'created_at' | 'updated_at'>} row
+ * Construct a checked public note fixture.
+ * @param {Pick<import('../../src/types/index.js').NoteRow, 'id' | 'user_id' | 'title' | 'content' | 'is_pinned' | 'category' | 'tags' | 'created_at' | 'updated_at'>} row
  * @returns {import('../../src/types/index.js').NoteRow}
  */
 function asNoteRow(row) {
-    return /** @type {import('../../src/types/index.js').NoteRow} */ (/** @type {unknown} */ (row));
+    return row;
 }
 
 const testUser = {
@@ -29,6 +29,8 @@ const testNote = asNoteRow({
     title: 'Test Note',
     content: '<p>Test content</p>',
     is_pinned: /** @type {const} */ (0),
+    category: null,
+    tags: [],
     created_at: new Date('2026-01-01T00:00:00Z'),
     updated_at: new Date('2026-01-01T00:00:00Z')
 });
@@ -38,7 +40,9 @@ const createdNote = {
     user_id: testNote.user_id,
     title: testNote.title,
     content: '<p>Test content</p>',
-    is_pinned: /** @type {const} */ (0)
+    is_pinned: /** @type {const} */ (0),
+    category: null,
+    tags: []
 };
 
 const noteBody = {
@@ -124,7 +128,8 @@ describe('Note Controller Unit Tests', function () {
         getSingleNote: noteService.getSingleNote,
         editNote: noteService.editNote,
         removeNote: noteService.removeNote,
-        setNotePinned: noteService.setNotePinned
+        setNotePinned: noteService.setNotePinned,
+        setNoteOrganization: noteService.setNoteOrganization
     };
 
     beforeEach(function () {
@@ -550,6 +555,44 @@ describe('Note Controller Unit Tests', function () {
                 level: 'info', event: 'note_pin_changed', userId: testUser.id,
                 noteId: 10, message: 'Note pin status changed successfully'
             });
+            expect(context.errors).to.be.empty;
+        });
+    });
+    describe('setNoteOrganization()', function () {
+        it('rejects a malformed ID before calling the service', async function () {
+            const context = createContext();
+            context.req.params.id = '01';
+            await executeController('setNoteOrganization', context);
+            expect(context.res.statusCode).to.equal(400);
+            expect(context.errors).to.be.empty;
+        });
+
+        it('returns 400 for invalid labels and 404 for unavailable notes', async function () {
+            noteService.setNoteOrganization = async () => ({ kind: 'invalid', message: 'Invalid labels.' });
+            const invalid = createContext();
+            await executeController('setNoteOrganization', invalid);
+            expect(invalid.res.statusCode).to.equal(400);
+            expect(invalid.res.body).to.deep.equal({ success: false, message: 'Invalid labels.' });
+            noteService.setNoteOrganization = async () => ({ kind: 'notFound', message: 'Note not found.' });
+            const missing = createContext();
+            await executeController('setNoteOrganization', missing);
+            expect(missing.res.statusCode).to.equal(404);
+            expect(missing.res.body).to.deep.equal({ success: false, message: 'Note not found.' });
+        });
+
+        it('passes owner, validated ID and labels and logs no private labels', async function () {
+            const context = createContext();
+            const labels = { category: 'Private category', tags: ['Private tag'] };
+            context.req.body = labels;
+            noteService.setNoteOrganization = async (id, owner, body) => {
+                expect([id, owner, body]).to.deep.equal(['10', testUser.id, labels]);
+                return { kind: 'success' };
+            };
+            await executeController('setNoteOrganization', context);
+            expect(context.res.statusCode).to.equal(200);
+            expect(context.logs).to.deep.include({ level: 'info', event: 'note_organization_changed',
+                userId: testUser.id, noteId: 10, message: 'Note organization changed successfully' });
+            expect(JSON.stringify(context.logs)).not.to.include('Private');
             expect(context.errors).to.be.empty;
         });
     });

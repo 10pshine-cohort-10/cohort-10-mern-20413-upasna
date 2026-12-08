@@ -10,6 +10,7 @@
                     "src/**/*.js",
                     "src/**/*.d.ts",
                     "database/migrate-note-pinning.js",
+                    "database/migrate-note-organization.js",
                     "tests/controllers/*.test.mjs",
                     "tests/middleware/*.test.mjs",
                     "tests/models/*.test.mjs",

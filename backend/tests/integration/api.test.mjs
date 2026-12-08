@@ -643,4 +643,114 @@ integrationSuite('Notes App API Integration Tests', function () {
         expect(restored.status).to.equal(200);
         expect(restored.body.note).to.deep.equal(original.body.note);
     });
+    it('migrates legacy organization fields in the isolated database, preserving existing records and pin status', async function () {
+        const owner = await createAccount();
+        const created = await request(getApp()).post('/api/notes')
+            .set('Authorization', owner.token).send({ title: 'Legacy organization', content: 'Preserve this' });
+        expect(created.status).to.equal(201);
+        expect(created.body.note.category).to.equal(null);
+        expect(created.body.note.tags).to.deep.equal([]);
+        const path = '/api/notes/' + created.body.note.id;
+        const pin = await request(getApp()).patch(path + '/pin').set('Authorization', owner.token).send({ is_pinned: true });
+        expect(pin.status).to.equal(200);
+        const original = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(original.status).to.equal(200);
+        /** @type {typeof import('../../src/config/noteOrganizationMigration.js')} */
+        const { migrateNoteOrganization } = require('../../src/config/noteOrganizationMigration');
+        const connection = await getDatabase().getConnection();
+        try {
+            const [selected] = /** @type {[Array<import('mysql2').RowDataPacket & { database_name: string }>, import('mysql2').FieldPacket[]]} */ (
+                await connection.query('SELECT DATABASE() AS database_name')
+            );
+            expect(selected[0].database_name).to.equal(testDatabase);
+            expect(await migrateNoteOrganization(connection)).to.equal(false);
+            await connection.query('ALTER TABLE notes DROP COLUMN category, DROP COLUMN tags_json');
+            expect(await migrateNoteOrganization(connection)).to.equal(true);
+            expect(await migrateNoteOrganization(connection)).to.equal(false);
+        } finally {
+            connection.release();
+        }
+        const restored = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(restored.status).to.equal(200);
+        expect(restored.body.note).to.deep.equal(original.body.note);
+        expect(restored.body.note.is_pinned).to.equal(1);
+    });
+
+    it('creates, replaces and clears categories and tags, preserving content, timestamps and pin status', async function () {
+        const owner = await createAccount();
+        const created = await request(getApp()).post('/api/notes').set('Authorization', owner.token).send({
+            title: 'Organized note', content: '<p>Content</p>', category: ' University ', tags: ['FYP', ' fyp ', 'Research']
+        });
+        expect(created.status).to.equal(201);
+        expect(created.body.note.category).to.equal('University');
+        expect(created.body.note.tags).to.deep.equal(['FYP', 'Research']);
+        expect(created.body.note).not.to.have.property('tags_json');
+        const path = '/api/notes/' + created.body.note.id;
+        const pinned = await request(getApp()).patch(path + '/pin').set('Authorization', owner.token).send({ is_pinned: true });
+        expect(pinned.status).to.equal(200);
+        const original = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(original.status).to.equal(200);
+        expect(original.body.note.category).to.equal('University');
+        expect(original.body.note.tags).to.deep.equal(['FYP', 'Research']);
+        const labels = { category: 'Internship', tags: ['Work', 'Tasks'] };
+        for (const assignment of [labels, labels, { category: null, tags: [] }]) {
+            const changed = await request(getApp()).patch(path + '/organization').set('Authorization', owner.token).send(assignment);
+            expect(changed.status).to.equal(200);
+            const current = await request(getApp()).get(path).set('Authorization', owner.token);
+            expect(current.status).to.equal(200);
+            expect(current.body.note).to.deep.equal({ ...original.body.note, ...assignment });
+            const list = await request(getApp()).get('/api/notes').set('Authorization', owner.token);
+            expect(list.status).to.equal(200);
+            expect(list.body.notes).to.deep.equal([current.body.note]);
+        }
+        const restored = await request(getApp()).patch(path + '/organization').set('Authorization', owner.token).send(labels);
+        expect(restored.status).to.equal(200);
+        const edited = await request(getApp()).put(path).set('Authorization', owner.token).send({ title: 'Edited title', content: 'Edited' });
+        expect(edited.status).to.equal(200);
+        const current = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(current.status).to.equal(200);
+        expect(current.body.note).to.include({ category: labels.category, title: 'Edited title', is_pinned: 1 });
+        expect(current.body.note.tags).to.deep.equal(labels.tags);
+    });
+
+    it('protects organization labels from unauthenticated and cross-user access', async function () {
+        const owner = await createAccount();
+        const other = await createAccount();
+        const labels = { category: 'Private', tags: ['Private tag'] };
+        const created = await request(getApp()).post('/api/notes').set('Authorization', owner.token).send({ title: 'Private labels', ...labels });
+        expect(created.status).to.equal(201);
+        const path = '/api/notes/' + created.body.note.id;
+        const update = { category: null, tags: [] };
+        const unauthorized = await request(getApp()).patch(path + '/organization').send(update);
+        expect(unauthorized.status).to.equal(401);
+        const denied = await request(getApp()).patch(path + '/organization').set('Authorization', other.token).send(update);
+        expect(denied.status).to.equal(404);
+        const missing = await request(getApp()).patch('/api/notes/2147483647/organization').set('Authorization', owner.token).send(update);
+        expect(missing.status).to.equal(404);
+        expect(missing.body).to.deep.equal(denied.body);
+        const otherList = await request(getApp()).get('/api/notes').set('Authorization', other.token);
+        expect(otherList.body.notes).to.deep.equal([]);
+        const current = await request(getApp()).get(path).set('Authorization', owner.token);
+        expect(current.body.note.category).to.equal(labels.category);
+        expect(current.body.note.tags).to.deep.equal(labels.tags);
+    });
+
+    it('rejects invalid organization input and IDs without storing changes', async function () {
+        const owner = await createAccount();
+        const invalidCreate = await request(getApp()).post('/api/notes').set('Authorization', owner.token).send({ title: 'Invalid note', tags: [1] });
+        expect(invalidCreate.status).to.equal(400);
+        const created = await request(getApp()).post('/api/notes').set('Authorization', owner.token).send({ title: 'Valid note' });
+        expect(created.status).to.equal(201);
+        const path = '/api/notes/' + created.body.note.id;
+        for (const body of [{}, { category: 'Work' }, { category: 'a'.repeat(61), tags: [] }, { category: null, tags: [1] }]) {
+            const invalid = await request(getApp()).patch(path + '/organization').set('Authorization', owner.token).send(body);
+            expect(invalid.status).to.equal(400);
+        }
+        const malformed = await request(getApp()).patch(path + 'suffix/organization').set('Authorization', owner.token).send({ category: null, tags: [] });
+        expect(malformed.status).to.equal(400);
+        const list = await request(getApp()).get('/api/notes').set('Authorization', owner.token);
+        expect(list.body.count).to.equal(1);
+        expect(list.body.notes[0].category).to.equal(null);
+        expect(list.body.notes[0].tags).to.deep.equal([]);
+    });
 });

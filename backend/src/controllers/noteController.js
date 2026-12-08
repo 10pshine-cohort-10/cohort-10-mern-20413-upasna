@@ -392,11 +392,91 @@ const setNotePinned = async (req, res, next) => {
     }
 };
 
+// Set a note's category and tags
+/**
+ * @param {import('express').Request<NoteParams, {}, NoteBody>} req
+ * @param {Response} res
+ * @param {NextFunction} next
+ * @returns {Promise<Response | void>}
+ */
+const setNoteOrganization = async (req, res, next) => {
+    try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Access denied. Please log in first.'
+            });
+        }
+
+        const noteId = parseNoteId(req.params.id);
+
+        if (noteId === undefined) {
+            req.log.warn({
+                event: 'note_organization_failed',
+                userId: req.user.id,
+                reason: 'invalid_note_id'
+            }, 'Invalid note ID');
+
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid note ID.'
+            });
+        }
+
+        const result = await noteService.setNoteOrganization(
+            String(noteId),
+            req.user.id,
+            req.body
+        );
+
+        if (result.kind === 'invalid') {
+            req.log.warn({
+                event: 'note_organization_failed',
+                userId: req.user.id,
+                reason: 'invalid_input'
+            }, 'Note organization change rejected');
+
+            return res.status(400).json({
+                success: false,
+                message: result.message
+            });
+        }
+
+        if (result.kind === 'notFound') {
+            req.log.warn({
+                event: 'note_organization_failed',
+                userId: req.user.id,
+                reason: 'not_found_or_not_owned'
+            }, 'Note organization change rejected');
+
+            return res.status(404).json({
+                success: false,
+                message: result.message
+            });
+        }
+
+        req.log.info({
+            event: 'note_organization_changed',
+            userId: req.user.id,
+            noteId
+        }, 'Note organization changed successfully');
+
+        return res.status(200).json({
+            success: true,
+            message: 'Note organization changed successfully!'
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     createNote,
     getAllNotes,
     getSingleNote,
     editNote,
     removeNote,
-    setNotePinned
+    setNotePinned,
+    setNoteOrganization
 };

@@ -1,4 +1,5 @@
 const noteModel = require('../models/noteModel');
+const { validateOrganization } = require('./noteOrganization');
 
 /** @typedef {import('../types').NoteBody} NoteBody */
 /** @typedef {import('../types').NoteRow} NoteRow */
@@ -95,10 +96,19 @@ const createNote = async (userId, body) => {
             return validated;
         }
 
+        const labels = validateOrganization(
+            body?.category === undefined ? null : body.category,
+            body?.tags === undefined ? [] : body.tags
+        );
+        if (labels.kind === 'invalid') {
+            return labels;
+        }
+
         const note = await noteModel.createNote(
             userId,
             validated.title,
-            validated.content
+            validated.content,
+            labels.organization
         );
 
         return {
@@ -289,11 +299,35 @@ const setNotePinned = async (noteId, userId, body) => {
     }
 };
 
+// Validate and replace the organization metadata of an owned note.
+/**
+ * @param {string} noteId
+ * @param {number} userId
+ * @param {NoteBody} body
+ * @returns {Promise<UpdateResult>}
+ */
+const setNoteOrganization = async (noteId, userId, body) => {
+    try {
+        const labels = validateOrganization(body?.category, body?.tags);
+        if (labels.kind === 'invalid') {
+            return labels;
+        }
+        const updated = await noteModel.setNoteOrganization(noteId, userId, labels.organization);
+        return updated ? { kind: 'success' } : { kind: 'notFound', message: 'Note not found.' };
+    } catch (error) {
+        if (error instanceof Error) {
+            throw error;
+        }
+        throw new Error('Note organization operation failed.', { cause: error });
+    }
+};
+
 module.exports = {
     createNote,
     getAllNotes,
     getSingleNote,
     editNote,
     removeNote,
-    setNotePinned
+    setNotePinned,
+    setNoteOrganization
 };
