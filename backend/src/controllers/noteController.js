@@ -104,372 +104,124 @@ const getAllNotes = async (req, res, next) => {
     }
 };
 
-// Get a single note
+/** @typedef {import('express').Request<NoteParams, {}, NoteBody>} NoteRequest */
+/** @typedef {{kind: 'invalid' | 'notFound', message: string} | {kind: 'success', note?: import('../types').NoteRow}} NoteResult */
+/** @typedef {(req: NoteRequest, res: Response, next: NextFunction) => Promise<Response | void>} NoteHandler */
 /**
- * @param {import('express').Request<NoteParams>} req
- * @param {Response} res
- * @param {NextFunction} next
- * @returns {Promise<Response | void>}
+ * @typedef {object} NoteOperation
+ * @property {string} failureEvent
+ * @property {string} successEvent
+ * @property {string} rejectionMessage
+ * @property {string} successMessage
+ * @property {(id: string, owner: number, body: NoteBody) => Promise<NoteResult>} run
  */
-const getSingleNote = async (req, res, next) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({
-                success: false,
-                message: 'Access denied. Please log in first.'
-            });
-        }
 
-        const noteId = parseNoteId(req.params.id);
-
-        if (noteId === undefined) {
-            req.log.warn({
-                event: 'note_retrieval_failed',
-                userId: req.user.id,
-                reason: 'invalid_note_id'
-            }, 'Invalid note ID');
-
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid note ID.'
-            });
-        }
-
-        const result = await noteService.getSingleNote(
-            String(noteId),
-            req.user.id
-        );
-
-        if (result.kind === 'notFound') {
-            req.log.warn({
-                event: 'note_retrieval_failed',
-                userId: req.user.id,
-                reason: 'not_found_or_not_owned'
-            }, 'Note retrieval rejected');
-
-            return res.status(404).json({
-                success: false,
-                message: result.message
-            });
-        }
-
-        req.log.info({
-            event: 'note_retrieved',
-            userId: req.user.id,
-            noteId: result.note.id
-        }, 'Note retrieved successfully');
-
-        return res.status(200).json({
-            success: true,
-            note: result.note
-        });
-
-    } catch (error) {
-        next(error);
-    }
-};
-
-// Update a note
 /**
- * @param {import('express').Request<NoteParams, {}, NoteBody>} req
- * @param {Response} res
- * @param {NextFunction} next
- * @returns {Promise<Response | void>}
+ * Share authentication, ID validation, service result handling and logging
+ * across operations on an existing note.
+ * @param {NoteOperation} operation
+ * @returns {NoteHandler}
  */
-const editNote = async (req, res, next) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({
-                success: false,
-                message: 'Access denied. Please log in first.'
-            });
+function makeNoteHandler(operation) {
+    return async (req, res, next) => {
+        try {
+            if (!req.user) {
+                return res.status(401).json({
+                    success: false,
+                    message: 'Access denied. Please log in first.'
+                });
+            }
+
+            const userId = req.user.id;
+            const noteId = parseNoteId(req.params.id);
+
+            if (noteId === undefined) {
+                req.log.warn({
+                    event: operation.failureEvent,
+                    userId,
+                    reason: 'invalid_note_id'
+                }, 'Invalid note ID');
+
+                return res.status(400).json({
+                    success: false,
+                    message: 'Invalid note ID.'
+                });
+            }
+
+            const result = await operation.run(
+                String(noteId), userId, req.body
+            );
+
+            if (result.kind !== 'success') {
+                const invalid = result.kind === 'invalid';
+
+                req.log.warn({
+                    event: operation.failureEvent,
+                    userId,
+                    reason: invalid ? 'invalid_input' : 'not_found_or_not_owned'
+                }, operation.rejectionMessage);
+
+                return res.status(invalid ? 400 : 404).json({
+                    success: false,
+                    message: result.message
+                });
+            }
+
+            req.log.info({
+                event: operation.successEvent,
+                userId,
+                noteId: result.note?.id ?? noteId
+            }, operation.successMessage);
+
+            return res.status(200).json(result.note
+                ? { success: true, note: result.note }
+                : { success: true, message: operation.successMessage + '!' });
+
+        } catch (error) {
+            next(error);
         }
+    };
+}
 
-        const noteId = parseNoteId(req.params.id);
+const getSingleNote = makeNoteHandler({
+    failureEvent: 'note_retrieval_failed',
+    successEvent: 'note_retrieved',
+    rejectionMessage: 'Note retrieval rejected',
+    successMessage: 'Note retrieved successfully',
+    run: (id, owner) => noteService.getSingleNote(id, owner)
+});
 
-        if (noteId === undefined) {
-            req.log.warn({
-                event: 'note_update_failed',
-                userId: req.user.id,
-                reason: 'invalid_note_id'
-            }, 'Invalid note ID');
+const editNote = makeNoteHandler({
+    failureEvent: 'note_update_failed',
+    successEvent: 'note_updated',
+    rejectionMessage: 'Note update rejected',
+    successMessage: 'Note updated successfully',
+    run: (id, owner, body) => noteService.editNote(id, owner, body)
+});
 
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid note ID.'
-            });
-        }
+const removeNote = makeNoteHandler({
+    failureEvent: 'note_deletion_failed',
+    successEvent: 'note_deleted',
+    rejectionMessage: 'Note deletion rejected',
+    successMessage: 'Note deleted successfully',
+    run: (id, owner) => noteService.removeNote(id, owner)
+});
 
-        const result = await noteService.editNote(
-            String(noteId),
-            req.user.id,
-            req.body
-        );
+const setNotePinned = makeNoteHandler({
+    failureEvent: 'note_pin_failed',
+    successEvent: 'note_pin_changed',
+    rejectionMessage: 'Note pin change rejected',
+    successMessage: 'Note pin status changed successfully',
+    run: (id, owner, body) => noteService.setNotePinned(id, owner, body)
+});
 
-        if (result.kind === 'invalid') {
-            req.log.warn({
-                event: 'note_update_failed',
-                userId: req.user.id,
-                reason: 'invalid_input'
-            }, 'Note update rejected');
-
-            return res.status(400).json({
-                success: false,
-                message: result.message
-            });
-        }
-
-        if (result.kind === 'notFound') {
-            req.log.warn({
-                event: 'note_update_failed',
-                userId: req.user.id,
-                reason: 'not_found_or_not_owned'
-            }, 'Note update rejected');
-
-            return res.status(404).json({
-                success: false,
-                message: result.message
-            });
-        }
-
-        req.log.info({
-            event: 'note_updated',
-            userId: req.user.id,
-            noteId
-        }, 'Note updated successfully');
-
-        return res.status(200).json({
-            success: true,
-            message: 'Note updated successfully!'
-        });
-
-    } catch (error) {
-        next(error);
-    }
-};
-
-// Delete a note
-/**
- * @param {import('express').Request<NoteParams>} req
- * @param {Response} res
- * @param {NextFunction} next
- * @returns {Promise<Response | void>}
- */
-const removeNote = async (req, res, next) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({
-                success: false,
-                message: 'Access denied. Please log in first.'
-            });
-        }
-
-        const noteId = parseNoteId(req.params.id);
-
-        if (noteId === undefined) {
-            req.log.warn({
-                event: 'note_deletion_failed',
-                userId: req.user.id,
-                reason: 'invalid_note_id'
-            }, 'Invalid note ID');
-
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid note ID.'
-            });
-        }
-
-        const result = await noteService.removeNote(
-            String(noteId),
-            req.user.id
-        );
-
-        if (result.kind === 'notFound') {
-            req.log.warn({
-                event: 'note_deletion_failed',
-                userId: req.user.id,
-                reason: 'not_found_or_not_owned'
-            }, 'Note deletion rejected');
-
-            return res.status(404).json({
-                success: false,
-                message: result.message
-            });
-        }
-
-        req.log.info({
-            event: 'note_deleted',
-            userId: req.user.id,
-            noteId
-        }, 'Note deleted successfully');
-
-        return res.status(200).json({
-            success: true,
-            message: 'Note deleted successfully!'
-        });
-
-    } catch (error) {
-        next(error);
-    }
-};
-
-// Set a note's pin status
-/**
- * @param {import('express').Request<NoteParams, {}, NoteBody>} req
- * @param {Response} res
- * @param {NextFunction} next
- * @returns {Promise<Response | void>}
- */
-const setNotePinned = async (req, res, next) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({
-                success: false,
-                message: 'Access denied. Please log in first.'
-            });
-        }
-
-        const noteId = parseNoteId(req.params.id);
-
-        if (noteId === undefined) {
-            req.log.warn({
-                event: 'note_pin_failed',
-                userId: req.user.id,
-                reason: 'invalid_note_id'
-            }, 'Invalid note ID');
-
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid note ID.'
-            });
-        }
-
-        const result = await noteService.setNotePinned(
-            String(noteId),
-            req.user.id,
-            req.body
-        );
-
-        if (result.kind === 'invalid') {
-            req.log.warn({
-                event: 'note_pin_failed',
-                userId: req.user.id,
-                reason: 'invalid_input'
-            }, 'Note pin change rejected');
-
-            return res.status(400).json({
-                success: false,
-                message: result.message
-            });
-        }
-
-        if (result.kind === 'notFound') {
-            req.log.warn({
-                event: 'note_pin_failed',
-                userId: req.user.id,
-                reason: 'not_found_or_not_owned'
-            }, 'Note pin change rejected');
-
-            return res.status(404).json({
-                success: false,
-                message: result.message
-            });
-        }
-
-        req.log.info({
-            event: 'note_pin_changed',
-            userId: req.user.id,
-            noteId
-        }, 'Note pin status changed successfully');
-
-        return res.status(200).json({
-            success: true,
-            message: 'Note pin status changed successfully!'
-        });
-
-    } catch (error) {
-        next(error);
-    }
-};
-
-// Set a note's category and tags
-/**
- * @param {import('express').Request<NoteParams, {}, NoteBody>} req
- * @param {Response} res
- * @param {NextFunction} next
- * @returns {Promise<Response | void>}
- */
-const setNoteOrganization = async (req, res, next) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({
-                success: false,
-                message: 'Access denied. Please log in first.'
-            });
-        }
-
-        const noteId = parseNoteId(req.params.id);
-
-        if (noteId === undefined) {
-            req.log.warn({
-                event: 'note_organization_failed',
-                userId: req.user.id,
-                reason: 'invalid_note_id'
-            }, 'Invalid note ID');
-
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid note ID.'
-            });
-        }
-
-        const result = await noteService.setNoteOrganization(
-            String(noteId),
-            req.user.id,
-            req.body
-        );
-
-        if (result.kind === 'invalid') {
-            req.log.warn({
-                event: 'note_organization_failed',
-                userId: req.user.id,
-                reason: 'invalid_input'
-            }, 'Note organization change rejected');
-
-            return res.status(400).json({
-                success: false,
-                message: result.message
-            });
-        }
-
-        if (result.kind === 'notFound') {
-            req.log.warn({
-                event: 'note_organization_failed',
-                userId: req.user.id,
-                reason: 'not_found_or_not_owned'
-            }, 'Note organization change rejected');
-
-            return res.status(404).json({
-                success: false,
-                message: result.message
-            });
-        }
-
-        req.log.info({
-            event: 'note_organization_changed',
-            userId: req.user.id,
-            noteId
-        }, 'Note organization changed successfully');
-
-        return res.status(200).json({
-            success: true,
-            message: 'Note organization changed successfully!'
-        });
-
-    } catch (error) {
-        next(error);
-    }
-};
+const setNoteOrganization = makeNoteHandler({
+    failureEvent: 'note_organization_failed',
+    successEvent: 'note_organization_changed',
+    rejectionMessage: 'Note organization change rejected',
+    successMessage: 'Note organization changed successfully',
+    run: (id, owner, body) => noteService.setNoteOrganization(id, owner, body)
+});
 
 module.exports = {
     createNote,
