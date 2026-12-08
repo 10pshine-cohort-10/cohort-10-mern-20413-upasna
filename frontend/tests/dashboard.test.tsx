@@ -12,7 +12,8 @@ import {
     screen,
     waitFor,
     act,
-    within
+    within,
+    fireEvent
 } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
@@ -976,5 +977,46 @@ describe('Note organization', () => {
         await user.click(screen.getByRole('button', { name: 'Save labels' }));
         expect(await screen.findByRole('alert')).toHaveTextContent('Label update failed.');
         expect(screen.getByRole('button', { name: 'Filter category University' })).toBeInTheDocument();
+    });
+});
+
+describe('Notes backup and restore', () => {
+    const entry = { title: 'Restored', content: 'Backup text', category: 'Work', tags: ['Task'], pinned: true };
+    const backupText = JSON.stringify({ format: 'notes-app-backup', version: 1, notes: [entry] });
+    function chooseBackup(text: string) {
+        const file = new File([text], 'backup.json', { type: 'application/json' });
+        Object.defineProperty(file, 'text', { value: async () => text });
+        fireEvent.change(screen.getByLabelText('Import notes backup file'), { target: { files: [file] } });
+    }
+    test('restores a note with its labels and pin using the current token', async () => {
+        jest.spyOn(window, 'confirm').mockReturnValue(true);
+        const restored = { ...testNote, id: 22, title: entry.title, content: entry.content, category: entry.category, tags: entry.tags, is_pinned: 1 as const };
+        mockedCreate.mockResolvedValue({ success: true, message: 'Created', note: restored });
+        mockedPin.mockResolvedValue({ success: true, message: 'Pinned' });
+        mockedGetNotes.mockResolvedValueOnce(notesResponse([testNote])).mockResolvedValue(notesResponse([testNote, restored]));
+        render(<DashboardPage />, { wrapper: MemoryRouter });
+        await screen.findByRole('heading', { name: testNote.title });
+        chooseBackup(backupText);
+        expect(await screen.findByText('Imported 1 notes successfully.')).toBeInTheDocument();
+        expect(mockedCreate).toHaveBeenCalledWith({ title: entry.title, content: entry.content, category: entry.category, tags: entry.tags }, token);
+        expect(mockedPin).toHaveBeenCalledWith(22, true, token);
+        expect(await screen.findByRole('heading', { name: 'Restored' })).toBeInTheDocument();
+    });
+    test('rejects invalid backup without creating notes', async () => {
+        render(<DashboardPage />, { wrapper: MemoryRouter });
+        await screen.findByRole('heading', { name: testNote.title });
+        chooseBackup('not json');
+        expect(await screen.findByText('Invalid JSON backup.')).toBeInTheDocument();
+        expect(mockedCreate).not.toHaveBeenCalled();
+    });
+    test('reports a partial restore when pinning fails', async () => {
+        jest.spyOn(window, 'confirm').mockReturnValue(true);
+        mockedCreate.mockResolvedValue({ success: true, message: 'Created', note: { ...testNote, id: 22 } });
+        mockedPin.mockRejectedValue(new Error('Pin failed'));
+        render(<DashboardPage />, { wrapper: MemoryRouter });
+        await screen.findByRole('heading', { name: testNote.title });
+        chooseBackup(backupText);
+        expect(await screen.findByText(/Import stopped: 0 fully restored, 1 creations confirmed/)).toBeInTheDocument();
+        await waitFor(() => expect(mockedGetNotes).toHaveBeenCalledTimes(2));
     });
 });

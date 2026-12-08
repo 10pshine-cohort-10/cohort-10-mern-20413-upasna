@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
+import type { ChangeEvent } from 'react';
+import { Download, Upload } from 'lucide-react';
+import { createBackup, parseBackup, noteAsText, downloadText, MAX_BACKUP_BYTES } from '../utils/noteBackup';
+import '../styles/backup.css';
 import { Link } from 'react-router-dom';
 
 import {
@@ -70,6 +74,11 @@ function DashboardSession() {
         };
     }, []);
 
+    const importInput = useRef<HTMLInputElement>(null);
+    const importLock = useRef(false);
+    const [importing, setImporting] = useState(false);
+    const [transferMessage, setTransferMessage] = useState('');
+    const [transferError, setTransferError] = useState('');
     const [notes, setNotes] = useState<Note[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -352,6 +361,78 @@ function DashboardSession() {
         }
     }
 
+    function exportAllNotes(): void {
+        setTransferError('');
+        setTransferMessage('');
+        try {
+            downloadText(createBackup(notes), 'notes-backup.json', 'application/json');
+            setTransferMessage('Backup download started. Keep your private notes file safe.');
+        } catch (error) {
+            setTransferError(error instanceof Error ? error.message : 'Unable to export notes.');
+        }
+    }
+
+    function exportSingleNote(note: Note): void {
+        setTransferError('');
+        setTransferMessage('');
+        try {
+            downloadText(noteAsText(note), 'note-' + note.id + '.txt', 'text/plain;charset=utf-8');
+            setTransferMessage('Text download started.');
+        } catch (error) {
+            setTransferError(error instanceof Error ? error.message : 'Unable to export note.');
+        }
+    }
+
+    async function handleImport(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = '';
+        if (!file || !token || importLock.current || actionsDisabled || error) return;
+        importLock.current = true;
+        setImporting(true);
+        setTransferError('');
+        setTransferMessage('');
+        let created = 0;
+        let completed = 0;
+        let started = false;
+        try {
+            if (file.size > MAX_BACKUP_BYTES) throw new Error('Backup exceeds 10 MB.');
+            const entries = parseBackup(await file.text());
+            if (!sessionActive.current) return;
+            if (entries.length === 0) {
+                setTransferMessage('This backup contains no notes.');
+                return;
+            }
+            if (!window.confirm('Import ' + entries.length + ' notes as new copies? Existing notes will not be overwritten. Importing the same file again creates duplicates.')) return;
+            started = true;
+            for (const entry of entries) {
+                if (!sessionActive.current) return;
+                const result = await createNote(entry.input, token);
+                created += 1;
+                if (!sessionActive.current) return;
+                if (entry.pinned) await setNotePinned(result.note.id, true, token);
+                completed += 1;
+            }
+            if (sessionActive.current) setTransferMessage('Imported ' + completed + ' notes successfully.');
+        } catch (failure) {
+            if (!sessionActive.current) return;
+            if (axios.isAxiosError(failure) && failure.response?.status === 401) {
+                logout();
+                return;
+            }
+            const message = failure instanceof Error && !axios.isAxiosError(failure)
+                ? failure.message : getApiErrorMessage(failure);
+            setTransferError(started
+                ? 'Import stopped: ' + completed + ' fully restored, ' + created + ' creations confirmed. A request may have succeeded before failing. Check your notes before retrying. ' + message
+                : message);
+        } finally {
+            importLock.current = false;
+            if (sessionActive.current) {
+                setImporting(false);
+                if (started) refreshNotes();
+            }
+        }
+    }
+
     function formatDate(date: string): string {
         const parsedDate = new Date(date);
 
@@ -367,7 +448,7 @@ function DashboardSession() {
     }
 
     const actionsDisabled =
-        loading || showNoteForm || organizingNote !== null || deletingId !== null || pinningId !== null;
+        importing || loading || showNoteForm || organizingNote !== null || deletingId !== null || pinningId !== null;
 
     function getNoteStatus(note: Note): string {
         if (deletingId === note.id) {
@@ -459,8 +540,13 @@ function DashboardSession() {
                     }}
                 />
 
-                <div className="note-date">
-                    {getNoteStatus(note)}
+                <div className="note-date backup-note-footer">
+                    <span>{getNoteStatus(note)}</span>
+                    <button type="button" className="backup-text-button" disabled={actionsDisabled || Boolean(error)}
+                        aria-label={`Export ${note.title} as text`} title="Download text file"
+                        onClick={() => exportSingleNote(note)}>
+                        <Download size={16} aria-hidden="true" />
+                    </button>
                 </div>
 
             </article>
@@ -590,6 +676,28 @@ function DashboardSession() {
 
                 </section>
 
+                <section className="backup-panel" aria-label="Notes backup">
+                    <div className="backup-panel-copy">
+                        <h2>Backup &amp; restore</h2>
+                        <p>Download all notes or import a saved JSON backup.</p>
+                    </div>
+                    <div className="backup-panel-actions">
+                        <button type="button" className="refresh-button" onClick={exportAllNotes}
+                            disabled={actionsDisabled || Boolean(error) || notes.length === 0}>
+                            <Download size={17} aria-hidden="true" /> Export all
+                        </button>
+                        <button type="button" className="refresh-button" onClick={() => importInput.current?.click()}
+                            disabled={actionsDisabled || Boolean(error)}>
+                            <Upload size={17} aria-hidden="true" /> {importing ? 'Importing...' : 'Import notes'}
+                        </button>
+                        <input type="file" ref={importInput} hidden accept=".json,application/json"
+                            aria-label="Import notes backup file" disabled={actionsDisabled || Boolean(error)}
+                            onChange={event => void handleImport(event)} />
+                    </div>
+                    {transferMessage && <p className="backup-message" role="status">{transferMessage}</p>}
+                    {transferError && <p className="backup-error" role="alert">{transferError}</p>}
+                </section>
+
                 {showNoteForm && (
                     <NoteForm
                         key={editingNote?.id ?? 'new'}
@@ -709,7 +817,7 @@ function DashboardSession() {
                                     type="button"
                                     className="primary-note-button"
                                     onClick={openCreateForm}
-                                    disabled={deletingId !== null}
+                                    disabled={actionsDisabled}
                                 >
                                     <Plus size={18} />
                                     Create your first note
