@@ -7,9 +7,9 @@
     padding: 32px 20px;
     background: linear-gradient(
         135deg,
-        #eef2ff,
-        #f8fafc,
-        #e0e7ff
+        #f9eaf2,
+        #fbf8fb,
+        #f4dce9
     );
 }
 
@@ -18,9 +18,9 @@
     max-width: 440px;
     padding: 36px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e7dfea;
     border-radius: 20px;
-    box-shadow: 0 16px 48px rgba(30, 41, 59, 0.08);
+    box-shadow: 0 16px 48px rgba(52, 45, 58, 0.08);
 }
 
 .auth-brand {
@@ -28,7 +28,7 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    color: #4f46e5;
+    color: #a14f70;
     font-size: 1.4rem;
     font-weight: 700;
     margin-bottom: 28px;
@@ -41,14 +41,14 @@
 
 .auth-heading h1,
 .auth-success h1 {
-    color: #1e293b;
+    color: #342d3a;
     font-size: 1.8rem;
     margin: 0 0 10px;
 }
 
 .auth-heading p,
 .auth-success p {
-    color: #64748b;
+    color: #685e70;
     font-size: 0.95rem;
     line-height: 1.6;
     margin: 0;
@@ -69,15 +69,15 @@
 .form-group label {
     font-size: 0.875rem;
     font-weight: 600;
-    color: #334155;
+    color: #4d4253;
 }
 
 .form-group input {
     width: 100%;
     padding: 13px 14px;
-    color: #1e293b;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
+    color: #342d3a;
+    background: #fbf8fb;
+    border: 1px solid #c6bbc9;
     border-radius: 9px;
     outline: none;
     transition: border-color 0.2s,
@@ -85,16 +85,16 @@
 }
 
 .form-group input:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    border-color: #a14f70;
+    box-shadow: 0 0 0 3px rgba(161, 79, 112, 0.16);
 }
 
 .form-group input::placeholder {
-    color: #64748b;
+    color: #685e70;
 }
 
 .form-group small {
-    color: #64748b;
+    color: #685e70;
     font-size: 0.8rem;
 }
 
@@ -117,14 +117,14 @@
     padding: 7px;
     border: none;
     background: transparent;
-    color: #64748b;
+    color: #685e70;
 }
 
 .auth-button {
     display: block;
     width: 100%;
     padding: 14px 18px;
-    background: #4f46e5;
+    background: #a14f70;
     color: #ffffff;
     border: none;
     border-radius: 9px;
@@ -134,7 +134,7 @@
 }
 
 .auth-button:hover {
-    background: #4338ca;
+    background: #7f3656;
 }
 
 .auth-button:disabled {
@@ -145,19 +145,19 @@
 .auth-button:focus-visible,
 .password-toggle:focus-visible,
 .auth-footer a:focus-visible {
-    outline: 3px solid #818cf8;
+    outline: 3px solid #a14f70;
     outline-offset: 3px;
 }
 
 .auth-footer {
     text-align: center;
     font-size: 0.9rem;
-    color: #64748b;
+    color: #685e70;
     margin: 24px 0 0;
 }
 
 .auth-footer a {
-    color: #4f46e5;
+    color: #a14f70;
     font-weight: 600;
 }
 
@@ -202,4 +202,17 @@
     .auth-heading h1 {
         font-size: 1.5rem;
     }
+}
+
+/* Calm, coordinated authentication screens */
+.auth-page { background: radial-gradient(ellipse at 10% 15%, #f4dce9, transparent 55%), #fbf8fb; }
+.auth-card { border-radius: 16px; box-shadow: 0 18px 55px #342d3a14; }
+.auth-brand svg { box-sizing: content-box; padding: 8px; background: #f9eaf2; border-radius: 12px; }
+.auth-heading h1 { letter-spacing: -.04em; }
+
+.auth-page {
+    background:
+        radial-gradient(ellipse at 10% 15%, #f4dce9, transparent 55%),
+        radial-gradient(ellipse at 90% 85%, #e8def8, transparent 55%),
+        #fbf8fb;
 }

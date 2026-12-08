@@ -944,13 +944,15 @@ describe('Note organization', () => {
         await user.click(screen.getByRole('button', { name: 'Save Note' }));
         expect(mockedCreate).toHaveBeenCalledWith({ title: 'New organized note', content: '', category: 'Work', tags: ['Task'] }, token);
     });
-    test('edits and clears existing labels independently of content', async () => {
+    test('edits and clears existing labels and stale filters independently of content', async () => {
         const user = userEvent.setup();
         mockedGetNotes.mockResolvedValueOnce(notesResponse([organized]))
             .mockResolvedValue(notesResponse([{ ...organized, category: null, tags: [] }]));
         mockedOrganization.mockResolvedValue({ success: true, message: 'Labels saved' });
         render(<DashboardPage />);
-        await user.click(await screen.findByRole('button', { name: `Organize ${organized.title}` }));
+        await user.click(await screen.findByRole('button', { name: 'Filter category University' }));
+        await user.click(screen.getByRole('button', { name: 'Filter tag FYP' }));
+        await user.click(screen.getByRole('button', { name: `Organize ${organized.title}` }));
         const category = screen.getByLabelText('Category (optional)');
         const tags = screen.getByLabelText('Tags (optional, one per line)');
         expect(category).toHaveValue('University');
@@ -962,6 +964,7 @@ describe('Note organization', () => {
         expect(mockedUpdate).not.toHaveBeenCalled();
         await waitFor(() => expect(screen.queryByRole('button', { name: 'Filter category University' })).not.toBeInTheDocument());
         expect(screen.getByRole('button', { name: `Unpin ${organized.title}` })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'My Notes' })).toHaveAttribute('aria-pressed', 'true');
     });
     test('preserves labels when an organization request fails', async () => {
         const user = userEvent.setup();

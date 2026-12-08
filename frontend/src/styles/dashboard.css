@@ -1,7 +1,7 @@
 .dashboard-layout {
     display: flex;
     min-height: 100vh;
-    background: #f8fafc;
+    background: #fbf8fb;
 }
 
 .dashboard-sidebar {
@@ -11,7 +11,7 @@
     flex-direction: column;
     padding: 28px 20px;
     background: #ffffff;
-    border-right: 1px solid #e2e8f0;
+    border-right: 1px solid #e7dfea;
 }
 
 .dashboard-brand {
@@ -20,7 +20,7 @@
     gap: 10px;
     font-size: 1.3rem;
     font-weight: 700;
-    color: #4f46e5;
+    color: #a14f70;
     margin-bottom: 45px;
 }
 
@@ -28,7 +28,7 @@
     font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 1px;
-    color: #64748b;
+    color: #685e70;
     margin-bottom: 14px;
 }
 
@@ -38,13 +38,13 @@
     gap: 12px;
     padding: 13px 14px;
     border-radius: 9px;
-    color: #475569;
+    color: #514858;
     font-weight: 500;
 }
 
 .sidebar-item.active {
-    background: #eef2ff;
-    color: #4f46e5;
+    background: #f9eaf2;
+    color: #a14f70;
 }
 
 .sidebar-bottom {
@@ -57,7 +57,7 @@
     align-items: center;
     gap: 12px;
     padding: 16px 0;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid #e7dfea;
 }
 
 .user-avatar {
@@ -67,8 +67,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #e0e7ff;
-    color: #4f46e5;
+    background: #f4dce9;
+    color: #a14f70;
     border-radius: 50%;
 }
 
@@ -88,12 +88,12 @@
 
 .user-details strong {
     font-size: 0.85rem;
-    color: #1e293b;
+    color: #342d3a;
 }
 
 .user-details small {
     font-size: 0.75rem;
-    color: #64748b;
+    color: #685e70;
 }
 
 .logout-button {
@@ -130,12 +130,12 @@
 
 .dashboard-header h1 {
     font-size: 2rem;
-    color: #1e293b;
+    color: #342d3a;
     margin: 0 0 8px;
 }
 
 .dashboard-header p {
-    color: #64748b;
+    color: #685e70;
     margin: 0;
     overflow-wrap: anywhere;
 }
@@ -146,14 +146,14 @@
     gap: 8px;
     padding: 11px 16px;
     background: #ffffff;
-    color: #475569;
-    border: 1px solid #cbd5e1;
+    color: #514858;
+    border: 1px solid #c6bbc9;
     border-radius: 9px;
     font-weight: 500;
 }
 
 .refresh-button:hover {
-    background: #f1f5f9;
+    background: #f2edf5;
 }
 
 .refresh-button:disabled {
@@ -169,7 +169,7 @@
     padding: 24px;
     margin-bottom: 35px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e7dfea;
     border-radius: 14px;
 }
 
@@ -180,26 +180,26 @@
     width: 56px;
     height: 56px;
     border-radius: 12px;
-    color: #4f46e5;
-    background: #eef2ff;
+    color: #a14f70;
+    background: #f9eaf2;
 }
 
 .dashboard-summary p {
     font-size: 0.85rem;
-    color: #64748b;
+    color: #685e70;
     margin: 0 0 6px;
 }
 
 .dashboard-summary h2 {
     font-size: 1.8rem;
-    color: #1e293b;
+    color: #342d3a;
     margin: 0;
 }
 
 .notes-section > h2 {
     font-size: 1.3rem;
     margin: 0 0 20px;
-    color: #1e293b;
+    color: #342d3a;
 }
 
 .notes-grid {
@@ -215,28 +215,28 @@
     min-width: 0;
     padding: 22px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e7dfea;
     border-radius: 14px;
     transition: box-shadow 0.2s;
 }
 
 .note-card:hover {
-    box-shadow: 0 8px 20px rgba(30, 41, 59, 0.06);
+    box-shadow: 0 8px 20px rgba(52, 45, 58, 0.06);
 }
 
 .note-card-icon {
-    color: #4f46e5;
+    color: #a14f70;
 }
 
 .note-card h3 {
-    color: #1e293b;
+    color: #342d3a;
     font-size: 1.05rem;
     margin: 14px 0 10px;
     overflow-wrap: anywhere;
 }
 
 .note-preview {
-    color: #64748b;
+    color: #685e70;
     font-size: 0.9rem;
     line-height: 1.6;
     overflow: hidden;
@@ -250,9 +250,9 @@
 .note-date {
     padding-top: 14px;
     margin-top: 16px;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid #e7dfea;
     font-size: 0.75rem;
-    color: #64748b;
+    color: #685e70;
 }
 
 .empty-notes {
@@ -264,7 +264,7 @@
     min-height: 300px;
     padding: 30px;
     background: #ffffff;
-    border: 1px dashed #cbd5e1;
+    border: 1px dashed #c6bbc9;
     border-radius: 14px;
 }
 
@@ -275,17 +275,17 @@
     width: 80px;
     height: 80px;
     border-radius: 50%;
-    background: #eef2ff;
-    color: #4f46e5;
+    background: #f9eaf2;
+    color: #a14f70;
 }
 
 .empty-notes h3 {
-    color: #1e293b;
+    color: #342d3a;
     margin: 18px 0 8px;
 }
 
 .empty-notes p {
-    color: #64748b;
+    color: #685e70;
     margin: 0;
     line-height: 1.6;
 }
@@ -298,8 +298,8 @@
 
 .dashboard-message {
     background: #ffffff;
-    color: #64748b;
-    border: 1px solid #e2e8f0;
+    color: #685e70;
+    border: 1px solid #e7dfea;
 }
 
 .dashboard-error {
@@ -309,7 +309,7 @@
 }
 
 .dashboard-layout button:focus-visible {
-    outline: 3px solid #818cf8;
+    outline: 3px solid #a14f70;
     outline-offset: 3px;
 }
 
@@ -322,7 +322,7 @@
         width: 100%;
         padding: 20px;
         border-right: none;
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid #e7dfea;
     }
 
     .dashboard-brand {
@@ -386,12 +386,12 @@
 }
 
 .note-edit-button {
-    color: #4f46e5;
-    background: #eef2ff;
+    color: #a14f70;
+    background: #f9eaf2;
 }
 
 .note-edit-button:hover {
-    background: #e0e7ff;
+    background: #f4dce9;
 }
 
 .note-delete-button {
@@ -421,7 +421,7 @@
     gap: 12px;
     padding: 16px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e7dfea;
     border-radius: 12px;
     margin-bottom: 12px;
 }
@@ -432,7 +432,7 @@
     flex-direction: column;
     gap: 7px;
     min-width: 0;
-    color: #334155;
+    color: #4d4253;
     font-size: 0.875rem;
     font-weight: 600;
 }
@@ -442,10 +442,10 @@
     align-items: center;
     gap: 10px;
     padding: 0 12px;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
+    background: #fbf8fb;
+    border: 1px solid #c6bbc9;
     border-radius: 9px;
-    color: #64748b;
+    color: #685e70;
 }
 
 .notes-search-input svg {
@@ -456,7 +456,7 @@
     width: 100%;
     min-width: 0;
     padding: 11px 0;
-    color: #1e293b;
+    color: #342d3a;
     background: transparent;
     border: 0;
     outline: none;
@@ -471,9 +471,9 @@
     width: 100%;
     min-height: 43px;
     padding: 10px 12px;
-    color: #334155;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
+    color: #4d4253;
+    background: #fbf8fb;
+    border: 1px solid #c6bbc9;
     border-radius: 9px;
     font: inherit;
     font-weight: 400;
@@ -481,23 +481,23 @@
 
 .notes-search-input:focus-within,
 .notes-sort-field select:focus-visible {
-    outline: 2px solid #6366f1;
+    outline: 2px solid #a14f70;
     outline-offset: 2px;
 }
 
 .reset-note-filters {
     min-height: 43px;
     padding: 10px 14px;
-    color: #4f46e5;
-    background: #eef2ff;
-    border: 1px solid #e0e7ff;
+    color: #a14f70;
+    background: #f9eaf2;
+    border: 1px solid #f4dce9;
     border-radius: 9px;
     font-size: 0.875rem;
     font-weight: 600;
 }
 
 .reset-note-filters:hover:not(:disabled) {
-    background: #e0e7ff;
+    background: #f4dce9;
 }
 
 .notes-filter-bar :disabled {
@@ -507,7 +507,7 @@
 
 .notes-result-count {
     margin: 0 0 18px;
-    color: #475569;
+    color: #514858;
     font-size: 0.875rem;
 }
 
@@ -534,14 +534,14 @@
     align-items: center;
     gap: 8px;
     margin: 0 0 14px;
-    color: #475569;
+    color: #514858;
     font-size: 0.95rem;
     font-weight: 600;
 }
 
 .note-card-pinned {
-    border-color: #a5b4fc;
-    border-top: 3px solid #6366f1;
+    border-color: #d8b1c6;
+    border-top: 3px solid #a14f70;
     padding-top: 20px;
 }
 
@@ -554,18 +554,18 @@
     padding: 7px;
     border: none;
     border-radius: 7px;
-    color: #475569;
-    background: #f1f5f9;
+    color: #514858;
+    background: #f2edf5;
 }
 
 .note-card-pinned .note-pin-button {
-    color: #4f46e5;
-    background: #e0e7ff;
+    color: #a14f70;
+    background: #f4dce9;
 }
 
 .note-pin-button:hover:not(:disabled) {
-    color: #4338ca;
-    background: #c7d2fe;
+    color: #7f3656;
+    background: #efd0e0;
 }
 
 .note-pin-button:disabled {
@@ -575,13 +575,124 @@
 
 /* Category and tag navigation */
 button.sidebar-item { width: 100%; border: 0; background: transparent; text-align: left; font: inherit; }
-button.sidebar-item:hover:not(:disabled), button.sidebar-item.active { background: #eef2ff; color: #4f46e5; }
+button.sidebar-item:hover:not(:disabled), button.sidebar-item.active { background: #f9eaf2; color: #a14f70; }
 button.sidebar-item:disabled { opacity: .6; cursor: not-allowed; }
 .sidebar-item svg { flex-shrink: 0; }
 .sidebar-item span { min-width: 0; overflow-wrap: anywhere; }
 .organization-label { margin-top: 22px; }
 .note-labels { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .note-category-badge, .note-tag-badge { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow-wrap: anywhere; padding: 4px 8px; border-radius: 6px; font-size: .75rem; }
-.note-category-badge { background: #e0e7ff; color: #3730a3; }
-.note-tag-badge { background: #f1f5f9; color: #475569; }
-.active-organization-filter { color: #4338ca; font-size: .875rem; overflow-wrap: anywhere; }
+.note-category-badge { background: #f4dce9; color: #694b80; }
+.note-tag-badge { background: #f2edf5; color: #514858; }
+.active-organization-filter { color: #7f3656; font-size: .875rem; overflow-wrap: anywhere; }
+
+/* Workspace theme and compact card layout */
+.dashboard-sidebar { background: #f9eef4; border-color: #e9dce5; color: #342d3a; padding: 24px 16px; }
+.dashboard-brand { color: #6e4661; margin-bottom: 32px; gap: 12px; letter-spacing: -.4px; }
+.dashboard-brand svg { padding: 6px; width: 38px; height: 38px; border-radius: 10px; background: #f4dce9; color: #a14f70; }
+.dashboard-sidebar .sidebar-label { color: #685e70; font-size: .68rem; margin-bottom: 8px; }
+.dashboard-sidebar .sidebar-item { color: #514858; padding: 10px 12px; margin-bottom: 3px; font-size: .9rem; border-radius: 8px; }
+.dashboard-sidebar button.sidebar-item:hover:not(:disabled) { background: #f0e2ef; color: #6e4661; }
+.dashboard-sidebar button.sidebar-item.active { background: #f4dce9; color: #6e4661; font-weight: 600; }
+.dashboard-sidebar .user-profile { border-color: #e9dce5; }
+.dashboard-sidebar .user-details strong { color: #342d3a; }
+.dashboard-sidebar .user-details small { color: #685e70; }
+.dashboard-sidebar .logout-button { color: #514858; background: #fff8fb; border: 1px solid #e9dce5; }
+.dashboard-sidebar .logout-button:hover { background: #f0e2ef; }
+.dashboard-main { padding: clamp(20px, 3vw, 40px); max-width: 1500px; margin-inline: auto; }
+.dashboard-header { margin-bottom: 22px; }
+.dashboard-header h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -.045em; }
+.dashboard-summary { max-width: none; padding: 14px 18px; gap: 12px; margin-bottom: 24px; border-radius: 12px; }
+.summary-icon { width: 42px; height: 42px; border-radius: 9px; }
+.dashboard-summary > div:last-child { display: flex; align-items: center; gap: 12px; }
+.dashboard-summary p { margin: 0; font-weight: 600; }
+.dashboard-summary h2 { font-size: 1.35rem; }
+.notes-filter-bar { padding: 12px; gap: 10px; }
+.notes-grid { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+.note-card { display: flex; flex-direction: column; padding: 16px; min-height: 210px; border-radius: 12px; box-shadow: 0 2px 6px #342d3a09; }
+.note-card-pinned { background: #fffafd; border-top: 3px solid #a14f70; padding-top: 14px; }
+.note-card-header { gap: 8px; flex-wrap: wrap; }
+.note-card-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: #f9eaf2; }
+.note-card-icon svg { width: 17px; height: 17px; }
+.note-card-actions { gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.note-card-actions button { width: 32px; height: 32px; background: transparent; color: #514858; }
+.note-card-actions .note-organize-button { width: auto; gap: 4px; padding-inline: 7px; font-size: .75rem; font-weight: 600; }
+.note-card-actions .note-delete-button { color: #b91c1c; }
+.note-card-actions .note-pin-button:hover:not(:disabled), .note-card-actions .note-edit-button:hover:not(:disabled) { background: #f4dce9; color: #7f3656; }
+.note-card-actions .note-delete-button:hover:not(:disabled) { background: #fef2f2; }
+.note-card-pinned .note-card-actions .note-pin-button { color: #a14f70; background: #f4dce9; }
+.note-card h3 { font-size: 1.04rem; margin: 14px 0 8px; }
+.note-card .note-preview.formatted-note { min-height: 40px; max-height: 132px; margin-bottom: 14px; }
+.note-card .formatted-note h1 { font-size: 1.12rem; }
+.note-card .formatted-note h2 { font-size: 1rem; }
+.note-card .note-date { margin-top: auto; padding-top: 10px; }
+.notes-groups { gap: 22px; }
+.note-category-badge, .note-tag-badge { border-radius: 20px; }
+@media (min-width: 769px) {
+    .dashboard-sidebar { position: sticky; top: 0; height: 100vh; width: 244px; }
+    .dashboard-sidebar nav { flex: 1; min-height: 0; overflow-y: auto; }
+    .dashboard-sidebar .sidebar-bottom { flex-shrink: 0; }
+}
+@media (max-width: 768px) {
+    .dashboard-sidebar { width: 100%; padding: 16px; }
+    .dashboard-sidebar nav { max-height: 220px; overflow-y: auto; }
+    .dashboard-brand { margin-bottom: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .note-card { transition: none; } }
+
+/* Gentle feedback for pointer users; respect reduced motion. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .note-card {
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .note-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px #342d3a12;
+    }
+    .dashboard-sidebar button,
+    .note-card-actions button,
+    .dashboard-header-actions button {
+        transition: background-color .18s ease, color .18s ease;
+    }
+}
+
+/* Coordinated pastel workspace accents */
+.dashboard-summary {
+    background: linear-gradient(110deg, #fceaf2, #f2edfa 60%, #edf5fc);
+    border-color: #e7dfea;
+}
+
+.summary-icon {
+    background: #e8def8;
+    color: #674795;
+}
+
+.dashboard-sidebar button.sidebar-item.active {
+    background: #eae0f7;
+    color: #604180;
+}
+
+.note-category-badge {
+    background: #eee5fa;
+    color: #604180;
+}
+
+.note-tag-badge {
+    background: #e5effb;
+    color: #365a85;
+}
+
+.note-card-icon {
+    background: #e5effb;
+    color: #365a85;
+}
+
+.note-card-pinned {
+    background: #fffafd;
+    border-top-color: #a14f70;
+}
+
+.note-card-pinned .note-card-actions .note-pin-button {
+    background: #fcebd8;
+    color: #8a542b;
+}

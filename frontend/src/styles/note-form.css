@@ -12,7 +12,7 @@
     gap: 8px;
     padding: 12px 18px;
     color: #ffffff;
-    background: #4f46e5;
+    background: #a14f70;
     border: none;
     border-radius: 9px;
     font-weight: 600;
@@ -20,7 +20,7 @@
 }
 
 .primary-note-button:hover {
-    background: #4338ca;
+    background: #7f3656;
 }
 
 .primary-note-button:disabled,
@@ -34,9 +34,9 @@
     padding: 28px;
     margin-bottom: 30px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e7dfea;
     border-radius: 14px;
-    box-shadow: 0 8px 24px rgba(30, 41, 59, 0.05);
+    box-shadow: 0 8px 24px rgba(52, 45, 58, 0.05);
 }
 
 .note-form-header {
@@ -48,7 +48,7 @@
 
 .note-form-header h2 {
     margin: 0;
-    color: #1e293b;
+    color: #342d3a;
     font-size: 1.3rem;
 }
 
@@ -59,12 +59,12 @@
     padding: 6px;
     background: transparent;
     border: none;
-    color: #64748b;
+    color: #685e70;
     border-radius: 6px;
 }
 
 .note-close-button:hover {
-    background: #f1f5f9;
+    background: #f2edf5;
 }
 
 .note-form {
@@ -80,7 +80,7 @@
 }
 
 .note-form-group label {
-    color: #334155;
+    color: #4d4253;
     font-size: 0.9rem;
     font-weight: 600;
 }
@@ -89,9 +89,9 @@
 .note-form-group textarea {
     width: 100%;
     padding: 13px 14px;
-    color: #1e293b;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
+    color: #342d3a;
+    background: #fbf8fb;
+    border: 1px solid #c6bbc9;
     border-radius: 9px;
     outline: none;
     line-height: 1.6;
@@ -99,8 +99,8 @@
 
 .note-form-group input:focus,
 .note-form-group textarea:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    border-color: #a14f70;
+    box-shadow: 0 0 0 3px rgba(161, 79, 112, 0.16);
 }
 
 .note-form-group textarea {
@@ -109,7 +109,7 @@
 }
 
 .note-form-group small {
-    color: #64748b;
+    color: #685e70;
     font-size: 0.75rem;
     text-align: right;
 }
@@ -119,20 +119,20 @@
     justify-content: flex-end;
     gap: 12px;
     padding-top: 18px;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid #e7dfea;
 }
 
 .note-cancel-button {
     padding: 12px 18px;
     background: #ffffff;
-    color: #475569;
-    border: 1px solid #cbd5e1;
+    color: #514858;
+    border: 1px solid #c6bbc9;
     border-radius: 9px;
     font-weight: 500;
 }
 
 .note-cancel-button:hover {
-    background: #f1f5f9;
+    background: #f2edf5;
 }
 
 .note-form-card .dashboard-error {
@@ -158,3 +158,6 @@
 }
 
 .note-form-group .organization-tags-input { min-height: 86px; }
+
+.note-form-card { max-width: 900px; border-radius: 12px; }
+.note-form-group .organization-tags-input { min-height: 96px; }

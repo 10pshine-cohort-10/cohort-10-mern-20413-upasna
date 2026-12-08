@@ -1,14 +1,14 @@
 
 .rich-text-editor {
-    border: 1px solid #cbd5e1;
+    border: 1px solid #c6bbc9;
     border-radius: 10px;
     overflow: hidden;
     background: #ffffff;
 }
 
 .rich-text-editor:focus-within {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    border-color: #a14f70;
+    box-shadow: 0 0 0 3px rgba(161, 79, 112, 0.16);
 }
 
 .editor-toolbar {
@@ -17,8 +17,8 @@
     flex-wrap: wrap;
     gap: 5px;
     padding: 10px;
-    background: #f8fafc;
-    border-bottom: 1px solid #e2e8f0;
+    background: #fbf8fb;
+    border-bottom: 1px solid #e7dfea;
 }
 
 .editor-button {
@@ -31,16 +31,16 @@
     border: none;
     border-radius: 6px;
     background: transparent;
-    color: #475569;
+    color: #514858;
 }
 
 .editor-button:hover {
-    background: #e2e8f0;
+    background: #e7dfea;
 }
 
 .editor-button.active {
-    background: #e0e7ff;
-    color: #4f46e5;
+    background: #f4dce9;
+    color: #a14f70;
 }
 
 .editor-button:disabled {
@@ -52,14 +52,14 @@
     width: 1px;
     height: 25px;
     margin: 0 5px;
-    background: #cbd5e1;
+    background: #c6bbc9;
 }
 
 .rich-text-content {
     min-height: 230px;
     padding: 18px;
     outline: none;
-    color: #1e293b;
+    color: #342d3a;
     line-height: 1.7;
     overflow-wrap: anywhere;
 }
@@ -93,14 +93,14 @@
 }
 
 .rich-text-content blockquote {
-    border-left: 4px solid #6366f1;
+    border-left: 4px solid #a14f70;
     padding-left: 16px;
-    color: #64748b;
+    color: #685e70;
     margin: 15px 0;
 }
 
 .rich-text-content pre {
-    background: #f1f5f9;
+    background: #f2edf5;
     border-radius: 6px;
     padding: 12px;
     white-space: pre-wrap;
@@ -112,18 +112,18 @@
 
 .rich-text-content hr {
     border: none;
-    border-top: 1px solid #cbd5e1;
+    border-top: 1px solid #c6bbc9;
     margin: 18px 0;
 }
 
 .rich-text-content[contenteditable="false"] {
-    background: #f8fafc;
+    background: #fbf8fb;
 }
 
 /* Note content label */
 
 .note-content-label {
-    color: #334155;
+    color: #4d4253;
     font-size: 0.9rem;
     font-weight: 600;
 }
@@ -169,14 +169,14 @@
 }
 
 .formatted-note blockquote {
-    border-left: 3px solid #6366f1;
+    border-left: 3px solid #a14f70;
     padding-left: 12px;
     margin: 10px 0;
-    color: #64748b;
+    color: #685e70;
 }
 
 .formatted-note pre {
-    background: #f1f5f9;
+    background: #f2edf5;
     padding: 8px;
     border-radius: 6px;
     white-space: pre-wrap;
@@ -188,6 +188,6 @@
 
 .formatted-note hr {
     border: none;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid #e7dfea;
     margin: 10px 0;
 }

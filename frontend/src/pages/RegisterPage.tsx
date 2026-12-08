@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 
 import { Link } from 'react-router-dom';
 import {
-    NotebookPen,
+    BookOpen,
     Eye,
     EyeOff,
     CheckCircle2
@@ -101,7 +101,7 @@ export function RegisterPage() {
             <section className="auth-card">
 
                 <div className="auth-brand">
-                    <NotebookPen size={30} />
+                    <BookOpen size={30} />
                     <span>Notes App</span>
                 </div>
 

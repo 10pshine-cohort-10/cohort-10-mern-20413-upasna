@@ -2,19 +2,19 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 
 import {
-    NotebookPen,
+    BookOpen,
     LayoutGrid,
     LogOut,
     UserRound,
-    FileText,
+    StickyNote,
     RefreshCw,
     Plus,
-    Pencil,
+    SquarePen,
     Trash2,
     Search,
     Pin,
     PinOff,
-    Tags,
+    Tag,
     Folder
 } from 'lucide-react';
 
@@ -124,6 +124,12 @@ function DashboardSession() {
 
                 if (active && sessionActive.current) {
                     setNotes(response.notes);
+                    setCategoryFilter(current => current && !response.notes.some(
+                        note => labelKey(note.category ?? '') === current
+                    ) ? null : current);
+                    setTagFilter(current => current && !response.notes.some(
+                        note => (note.tags ?? []).some(tag => labelKey(tag) === current)
+                    ) ? null : current);
                     setError('');
                 }
 
@@ -382,14 +388,15 @@ function DashboardSession() {
                 <div className="note-card-header">
 
                     <div className="note-card-icon">
-                        <FileText size={21} />
+                        <StickyNote size={21} />
                     </div>
 
                     <div className="note-card-actions">
-                        <button type="button" className="note-edit-button" aria-label={`Organize ${note.title}`}
+                        <button type="button" className="note-edit-button note-organize-button" aria-label={`Organize ${note.title}`}
                             title="Edit category and tags" disabled={actionsDisabled}
                             onClick={() => { setActionError(''); setOrganizingNote(note); }}>
-                            <Tags size={17} />
+                            <Tag size={15} aria-hidden="true" />
+                            <span>Labels</span>
                         </button>
                         <button
                             type="button"
@@ -412,7 +419,7 @@ function DashboardSession() {
                             }
                             disabled={actionsDisabled}
                         >
-                            <Pencil size={17} />
+                            <SquarePen size={17} />
                         </button>
 
                         <button
@@ -465,7 +472,7 @@ function DashboardSession() {
             <aside className="dashboard-sidebar">
 
                 <div className="dashboard-brand">
-                    <NotebookPen size={28} />
+                    <BookOpen size={28} />
                     <span>Notes App</span>
                 </div>
 
@@ -496,7 +503,7 @@ function DashboardSession() {
                         <button key={labelKey(tag)} type="button" className={`sidebar-item ${tagFilter === labelKey(tag) ? 'active' : ''}`}
                             aria-label={`Filter tag ${tag}`} aria-pressed={tagFilter === labelKey(tag)} disabled={filtersDisabled}
                             onClick={() => setTagFilter(previous => previous === labelKey(tag) ? null : labelKey(tag))}>
-                            <Tags size={17} /><span>{tag}</span>
+                            <Tag size={17} /><span>{tag}</span>
                         </button>
                     ))}
                 </nav>
@@ -535,7 +542,7 @@ function DashboardSession() {
 
                     <div>
                         <h1>My Notes</h1>
-                        <p>Welcome back, {user?.name}!</p>
+                        <p>Welcome back, {user?.name}! <span aria-hidden="true">&#128075;</span></p>
                     </div>
 
                     <div className="dashboard-header-actions">
@@ -567,7 +574,7 @@ function DashboardSession() {
                 <section className="dashboard-summary">
 
                     <div className="summary-icon">
-                        <FileText size={26} />
+                        <StickyNote size={26} />
                     </div>
 
                     <div>
@@ -683,7 +690,7 @@ function DashboardSession() {
                         <div className="empty-notes">
 
                             <div className="empty-icon">
-                                <NotebookPen size={38} />
+                                <BookOpen size={38} />
                             </div>
 
                             <h3>No notes yet</h3>
