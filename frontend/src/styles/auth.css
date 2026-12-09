@@ -1,0 +1,218 @@
+
+.auth-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+    background: linear-gradient(
+        135deg,
+        #f9eaf2,
+        #fbf8fb,
+        #f4dce9
+    );
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 36px;
+    background: #ffffff;
+    border: 1px solid #e7dfea;
+    border-radius: 20px;
+    box-shadow: 0 16px 48px rgba(52, 45, 58, 0.08);
+}
+
+.auth-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #a14f70;
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 28px;
+}
+
+.auth-heading {
+    text-align: center;
+    margin-bottom: 28px;
+}
+
+.auth-heading h1,
+.auth-success h1 {
+    color: #342d3a;
+    font-size: 1.8rem;
+    margin: 0 0 10px;
+}
+
+.auth-heading p,
+.auth-success p {
+    color: #685e70;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    margin: 0;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.form-group label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #4d4253;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 13px 14px;
+    color: #342d3a;
+    background: #fbf8fb;
+    border: 1px solid #c6bbc9;
+    border-radius: 9px;
+    outline: none;
+    transition: border-color 0.2s,
+                box-shadow 0.2s;
+}
+
+.form-group input:focus {
+    border-color: #a14f70;
+    box-shadow: 0 0 0 3px rgba(161, 79, 112, 0.16);
+}
+
+.form-group input::placeholder {
+    color: #685e70;
+}
+
+.form-group small {
+    color: #685e70;
+    font-size: 0.8rem;
+}
+
+.password-field {
+    position: relative;
+}
+
+.password-field input {
+    padding-right: 46px;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px;
+    border: none;
+    background: transparent;
+    color: #685e70;
+}
+
+.auth-button {
+    display: block;
+    width: 100%;
+    padding: 14px 18px;
+    background: #a14f70;
+    color: #ffffff;
+    border: none;
+    border-radius: 9px;
+    font-weight: 600;
+    text-align: center;
+    transition: background 0.2s;
+}
+
+.auth-button:hover {
+    background: #7f3656;
+}
+
+.auth-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.auth-button:focus-visible,
+.password-toggle:focus-visible,
+.auth-footer a:focus-visible {
+    outline: 3px solid #a14f70;
+    outline-offset: 3px;
+}
+
+.auth-footer {
+    text-align: center;
+    font-size: 0.9rem;
+    color: #685e70;
+    margin: 24px 0 0;
+}
+
+.auth-footer a {
+    color: #a14f70;
+    font-weight: 600;
+}
+
+.auth-footer a:hover {
+    text-decoration: underline;
+}
+
+.auth-error {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 20px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.auth-success {
+    text-align: center;
+}
+
+.auth-success svg {
+    color: #16a34a;
+    margin-bottom: 20px;
+}
+
+.auth-success .auth-button {
+    margin-top: 24px;
+}
+
+@media (max-width: 480px) {
+    .auth-page {
+        padding: 20px 14px;
+    }
+
+    .auth-card {
+        padding: 26px 22px;
+        border-radius: 14px;
+    }
+
+    .auth-heading h1 {
+        font-size: 1.5rem;
+    }
+}
+
+/* Calm, coordinated authentication screens */
+.auth-page { background: radial-gradient(ellipse at 10% 15%, #f4dce9, transparent 55%), #fbf8fb; }
+.auth-card { border-radius: 16px; box-shadow: 0 18px 55px #342d3a14; }
+.auth-brand svg { box-sizing: content-box; padding: 8px; background: #f9eaf2; border-radius: 12px; }
+.auth-heading h1 { letter-spacing: -.04em; }
+
+.auth-page {
+    background:
+        radial-gradient(ellipse at 10% 15%, #f4dce9, transparent 55%),
+        radial-gradient(ellipse at 90% 85%, #e8def8, transparent 55%),
+        #fbf8fb;
+}

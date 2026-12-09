@@ -1,0 +1,25 @@
+
+#root {
+    min-height: 100vh;
+}
+
+.app-container {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+}
+
+.app-container h1 {
+    font-size: 2.5rem;
+    margin: 0 0 12px;
+    color: #342d3a;
+}
+
+.app-container p {
+    color: #685e70;
+    line-height: 1.6;
+}
