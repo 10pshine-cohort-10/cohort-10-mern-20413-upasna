@@ -122,7 +122,7 @@ beforeEach(() => {
         token,
         isAuthenticated: true,
         login: jest.fn<() => Promise<void>>(),
-        logout: mockedLogout
+        logout: mockedLogout, logoutIfCurrent: () => { mockedLogout(); return true; }
     });
 
     mockedGetNotes.mockResolvedValue(
@@ -595,7 +595,7 @@ describe.each(['create', 'update', 'delete'] as const)(
                         token: 'second-user-token',
                         isAuthenticated: true,
                         login: jest.fn<() => Promise<void>>(),
-                        logout: mockedLogout
+                        logout: mockedLogout, logoutIfCurrent: () => { mockedLogout(); return true; }
                     });
 
                     mockedGetNotes.mockResolvedValue(
@@ -798,7 +798,7 @@ describe('Dashboard search and sorting', () => {
             token: 'second-user-token',
             isAuthenticated: true,
             login: jest.fn<() => Promise<void>>(),
-            logout: mockedLogout
+            logout: mockedLogout, logoutIfCurrent: () => { mockedLogout(); return true; }
         });
         mockedGetNotes.mockResolvedValue(notesResponse([
             { ...testNote, id: 14, user_id: 2, title: 'Second User Note' }
@@ -898,7 +898,7 @@ describe('Persistent note pinning', () => {
             mockedAuth.mockReturnValue({
                 user: { id: 2, name: 'Second User', email: 'second@example.com' },
                 token: 'second-token', isAuthenticated: true,
-                login: jest.fn<() => Promise<void>>(), logout: mockedLogout
+                login: jest.fn<() => Promise<void>>(), logout: mockedLogout, logoutIfCurrent: () => { mockedLogout(); return true; }
             });
             mockedGetNotes.mockResolvedValue(notesResponse([{ ...plain, id: 30, user_id: 2, title: 'Second User Note' }]));
             rerender(<DashboardPage />);

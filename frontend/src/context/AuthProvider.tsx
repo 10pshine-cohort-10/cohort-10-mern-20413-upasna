@@ -102,6 +102,7 @@ export function AuthProvider({
         useState<AuthSession | null>(loadSession);
 
     const loginAttempt = useRef(0);
+    const currentSession = useRef(session);
 
     const login = useCallback(
         async (input: LoginInput): Promise<void> => {
@@ -121,6 +122,7 @@ export function AuthProvider({
                     token: response.token
                 };
 
+                currentSession.current = newSession;
                 setSession(newSession);
 
                 try {
@@ -155,18 +157,27 @@ export function AuthProvider({
         // Invalidate any login request still in progress.
         loginAttempt.current += 1;
 
+        currentSession.current = null;
         setSession(null);
         clearStoredSession();
 
     }, []);
+
+    // Bound to the session that initiated an operation, even after its page unmounts.
+    const logoutIfCurrent = useCallback((): boolean => {
+        if (session === null || currentSession.current !== session) return false;
+        logout();
+        return true;
+    }, [session, logout]);
 
     const contextValue = useMemo(() => ({
         user: session?.user ?? null,
         token: session?.token ?? null,
         isAuthenticated: session !== null,
         login,
-        logout
-    }), [session, login, logout]);
+        logout,
+        logoutIfCurrent
+    }), [session, login, logout, logoutIfCurrent]);
 
     return (
         <AuthContext.Provider value={contextValue}>

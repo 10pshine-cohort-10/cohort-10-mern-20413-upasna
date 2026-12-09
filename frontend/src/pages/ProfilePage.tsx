@@ -7,6 +7,7 @@ import { useAuth } from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/api';
 import { getProfile, updateProfile, changePassword } from '../services/profileService';
 import type { Profile } from '../services/profileService';
+import type { ProfileNavigationState } from '../utils/profileNavigation';
 import '../styles/profile.css';
 
 export function ProfilePage() {
@@ -15,7 +16,7 @@ export function ProfilePage() {
 }
 
 function ProfileSession() {
-    const { token, logout } = useAuth();
+    const { token, logoutIfCurrent } = useAuth();
     const navigate = useNavigate();
     const active = useRef(false);
     const pending = useRef(false);
@@ -48,7 +49,7 @@ function ProfileSession() {
                 setEmail(result.profile.email);
             } catch (failure) {
                 if (!current || !active.current) return;
-                if (axios.isAxiosError(failure) && failure.response?.status === 401) logout();
+                if (axios.isAxiosError(failure) && failure.response?.status === 401) logoutIfCurrent();
                 else setError(getApiErrorMessage(failure));
             } finally {
                 if (current && active.current) setLoading(false);
@@ -56,7 +57,7 @@ function ProfileSession() {
         }
         void load();
         return () => { current = false; };
-    }, [token, logout, retry]);
+    }, [token, logoutIfCurrent, retry]);
 
     async function save(operation: (sessionToken: string) => Promise<unknown>) {
         if (pending.current || !token) return;
@@ -65,13 +66,15 @@ function ProfileSession() {
         setError('');
         try {
             await operation(token);
-            if (!active.current) return;
-            // Start a fresh session so the dashboard cannot show stale identity details.
-            logout();
-            await navigate('/login', { replace: true, state: { profileUpdated: true } });
+            if (!logoutIfCurrent()) return;
+            // Protected routes also redirect when an unmounted page resets its session.
+            if (active.current) {
+                const state: ProfileNavigationState = { profileUpdated: true };
+                await navigate('/login', { replace: true, state });
+            }
         } catch (failure) {
             if (!active.current) return;
-            if (axios.isAxiosError(failure) && failure.response?.status === 401) logout();
+            if (axios.isAxiosError(failure) && failure.response?.status === 401) logoutIfCurrent();
             else setError(getApiErrorMessage(failure));
         } finally {
             pending.current = false;

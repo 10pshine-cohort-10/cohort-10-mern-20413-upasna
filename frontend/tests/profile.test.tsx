@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { ProfilePage } from '../src/pages/ProfilePage';
@@ -10,19 +10,44 @@ jest.mock('../src/hooks/useAuth', () => ({ useAuth: jest.fn() }));
 jest.mock('../src/services/profileService', () => ({ getProfile: jest.fn(), updateProfile: jest.fn(), changePassword: jest.fn() }));
 jest.mock('../src/services/api', () => ({ getApiErrorMessage: (error: unknown) => error instanceof Error ? error.message : 'Request failed.' }));
 const logout = jest.fn();
+const logoutIfCurrent = jest.fn<() => boolean>();
 const profile = { id: 1, name: 'Test User', email: 'test@example.com', created_at: '2026-12-01T00:00:00Z' };
 beforeEach(() => {
     jest.resetAllMocks();
-    jest.mocked(useAuth).mockReturnValue({ user: profile, token: 'test-token', isAuthenticated: true, login: async () => {}, logout });
+    logoutIfCurrent.mockImplementation(() => { logout(); return true; });
+    jest.mocked(useAuth).mockReturnValue({ user: profile, token: 'test-token', isAuthenticated: true, login: async () => {}, logout, logoutIfCurrent });
     jest.mocked(getProfile).mockResolvedValue({ success: true, profile });
     jest.mocked(updateProfile).mockResolvedValue({ success: true, profile });
     jest.mocked(changePassword).mockResolvedValue({ success: true, message: 'Saved' });
 });
 function openProfile() {
-    render(<MemoryRouter initialEntries={['/profile']}><Routes><Route path="/profile" element={<ProfilePage />} /><Route path="/login" element={<h1>Sign in again</h1>} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/profile']}><Routes><Route path="/profile" element={<ProfilePage />} /><Route path="/login" element={<h1>Sign in again</h1>} /><Route path="/dashboard" element={<h1>Notes workspace</h1>} /></Routes></MemoryRouter>);
     return userEvent.setup();
 }
 describe('Profile management', () => {
+    test('resets the initiating session when a successful save finishes after leaving the page', async () => {
+        let complete!: (value: Awaited<ReturnType<typeof updateProfile>>) => void;
+        jest.mocked(updateProfile).mockReturnValue(new Promise(resolve => { complete = resolve; }));
+        const user = openProfile();
+        await user.type(await screen.findByLabelText('Confirm current password'), 'TestPass123!');
+        await user.click(screen.getByRole('button', { name: 'Save changes' }));
+        expect(updateProfile).toHaveBeenCalledTimes(1);
+        await user.click(screen.getByRole('link', { name: 'Back to notes' }));
+        expect(await screen.findByRole('heading', { name: 'Notes workspace' })).toBeInTheDocument();
+        await act(async () => { complete({ success: true, profile }); });
+        expect(logoutIfCurrent).toHaveBeenCalledTimes(1);
+        expect(logout).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not redirect or sign out a replacement session after an old save', async () => {
+        logoutIfCurrent.mockReturnValue(false);
+        const user = openProfile();
+        await user.type(await screen.findByLabelText('Confirm current password'), 'TestPass123!');
+        await user.click(screen.getByRole('button', { name: 'Save changes' }));
+        await waitFor(() => expect(logoutIfCurrent).toHaveBeenCalledTimes(1));
+        expect(logout).not.toHaveBeenCalled();
+        expect(screen.getByRole('heading', { name: 'My Profile' })).toBeInTheDocument();
+    });
     test('loads account information with the session token', async () => {
         openProfile();
         expect(await screen.findByLabelText('Full name')).toHaveValue('Test User');

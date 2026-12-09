@@ -72,6 +72,22 @@ afterEach(() => {
 });
 
 describe('Authentication session safety', () => {
+    test('resets only the session bound to the guard, even for repeated credentials', async () => {
+        mockedLogin.mockResolvedValue(firstAccount);
+        const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+        const input = { email: firstAccount.user.email, password: 'TestPass123!' };
+        await act(async () => { await result.current.login(input); });
+        const originalReset = result.current.logoutIfCurrent;
+        act(() => { result.current.logout(); });
+        await act(async () => { await result.current.login(input); });
+        act(() => { expect(originalReset()).toBe(false); });
+        expect(result.current.isAuthenticated).toBe(true);
+        expect(result.current.token).toBe(firstAccount.token);
+        expect(sessionStorage.getItem(SESSION_KEY)).not.toBeNull();
+        act(() => { expect(result.current.logoutIfCurrent()).toBe(true); });
+        expect(result.current.isAuthenticated).toBe(false);
+        expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
+    });
 
     const invalidSessions = [
         '{invalid-json',

@@ -68,7 +68,7 @@ export function NoteForm({
                 const labels = normalizeOrganization(category, tags);
                 if (labels.category !== null || labels.tags.length > 0) Object.assign(input, labels);
             } catch (error) {
-                setError(getApiErrorMessage(error));
+                setError(error instanceof Error ? error.message : 'Invalid note labels.');
                 return;
             }
         }

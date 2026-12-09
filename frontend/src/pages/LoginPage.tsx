@@ -12,6 +12,7 @@ import {
 
 import { useAuth } from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/api';
+import { isProfileUpdatedState } from '../utils/profileNavigation';
 
 import '../styles/auth.css';
 import '../styles/profile.css';
@@ -19,7 +20,8 @@ import '../styles/profile.css';
 export function LoginPage() {
     const { login } = useAuth();
     const location = useLocation();
-    const profileUpdated = location.state?.profileUpdated === true;
+    const state: unknown = location.state;
+    const profileUpdated = isProfileUpdatedState(state);
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');

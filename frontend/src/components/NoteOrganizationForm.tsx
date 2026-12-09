@@ -22,9 +22,16 @@ export function NoteOrganizationForm({ note, categories, onSave, onCancel }: Pro
         event.preventDefault();
         if (saving) return;
         setError('');
+        let labels: NoteOrganization;
+        try {
+            labels = normalizeOrganization(category, tags);
+        } catch (error) {
+            setError(error instanceof Error ? error.message : 'Invalid note labels.');
+            return;
+        }
         setSaving(true);
         try {
-            await onSave(normalizeOrganization(category, tags));
+            await onSave(labels);
         } catch (error) {
             setError(getApiErrorMessage(error));
         } finally {
