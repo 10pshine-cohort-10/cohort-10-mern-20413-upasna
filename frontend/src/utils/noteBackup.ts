@@ -61,7 +61,7 @@ export function parseBackup(text: string): BackupNote[] {
         throw new Error('Unsupported Notes App backup format.');
     }
     if (data.notes.length > MAX_BACKUP_NOTES) throw new Error('Backup exceeds 500 notes.');
-    return data.notes.map(validateNote);
+    return data.notes.map((note, index) => validateNote(note, index));
 }
 
 export function createBackup(notes: readonly Note[]): string {

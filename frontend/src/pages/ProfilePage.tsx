@@ -68,7 +68,7 @@ function ProfileSession() {
             if (!active.current) return;
             // Start a fresh session so the dashboard cannot show stale identity details.
             logout();
-            navigate('/login', { replace: true, state: { profileUpdated: true } });
+            await navigate('/login', { replace: true, state: { profileUpdated: true } });
         } catch (failure) {
             if (!active.current) return;
             if (axios.isAxiosError(failure) && failure.response?.status === 401) logout();
