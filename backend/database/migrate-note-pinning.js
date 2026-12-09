@@ -2,9 +2,11 @@ const mysql = require('mysql2/promise');
 require('dotenv').config();
 const { migrateNotePinning } = require('../src/config/notePinMigration');
 
+class MigrationPreflightError extends Error {}
+
 async function main() {
     if (!process.argv.includes('--apply')) {
-        throw new Error('Use --apply after backing up the configured database.');
+        throw new MigrationPreflightError('Use --apply after backing up the configured database.');
     }
 
     const host = process.env.DB_HOST || 'localhost';
@@ -12,10 +14,10 @@ async function main() {
     const port = Number(process.env.DB_PORT || 3306);
 
     if (!database || !['localhost', '127.0.0.1', '::1'].includes(host)) {
-        throw new Error('Migration requires an explicitly configured local database.');
+        throw new MigrationPreflightError('Migration requires an explicitly configured local database.');
     }
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error('Invalid database port.');
+        throw new MigrationPreflightError('Invalid database port.');
     }
 
     const connection = await mysql.createConnection({
@@ -32,7 +34,9 @@ async function main() {
     }
 }
 
-main().catch(() => {
-    console.error('Note pinning migration failed. Check the database configuration and permissions.');
+main().catch(error => {
+    console.error(error instanceof MigrationPreflightError
+        ? error.message
+        : 'Note pinning migration failed. Check the database configuration and permissions.');
     process.exitCode = 1;
 });

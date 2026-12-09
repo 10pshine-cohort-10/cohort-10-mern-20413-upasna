@@ -5,7 +5,7 @@
  * @returns {Promise<boolean>}
  */
 async function migrateNoteOrganization(connection) {
-    const [columns] = /** @type {[import('mysql2').RowDataPacket[], import('mysql2').FieldPacket[]]} */ (
+    const [columns] = /** @type {[(import('mysql2').RowDataPacket & { COLUMN_NAME: string })[], import('mysql2').FieldPacket[]]} */ (
         await connection.execute(
             `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notes'

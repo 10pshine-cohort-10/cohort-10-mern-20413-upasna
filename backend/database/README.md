@@ -110,6 +110,8 @@ Stores private notes associated with registered users.
 | title | VARCHAR(255) | NOT NULL |
 | content | LONGTEXT | Nullable |
 | is_pinned | TINYINT UNSIGNED | NOT NULL, default 0 (unpinned), 1 (pinned) |
+| category | VARCHAR(60) | Nullable, optional note category |
+| tags_json | TEXT | Nullable, serialized JSON array of tags |
 | created_at | TIMESTAMP | Automatic creation time |
 | updated_at | TIMESTAMP | Automatic update time |
 
@@ -236,3 +238,36 @@ All three routes require a valid Bearer token. The account is selected from the 
 - `PATCH /api/auth/profile/password`: accepts `currentPassword` and `newPassword`.
 
 The existing users table is sufficient; no schema migration is needed. Passwords are hashed with bcrypt. Current-password verification is required for both mutations; the conditional update prevents a stale verified password from authorizing a write after a concurrent password change. Duplicate email returns 409; an incorrect current password returns 403. Existing JWTs remain valid until their normal expiration (up to 24 hours); changing a password does not revoke already issued tokens.
+
+### Upgrading an existing remote database
+
+The supplied migration commands intentionally accept local databases
+only. For a remote installation, an authorized database administrator
+must apply the equivalent schema changes before deploying the backend.
+
+1. Stop the application and other database writers.
+2. Back up the target database and verify the recovery procedure.
+3. Connect securely using an authorized database administration account.
+4. Confirm the selected database and inspect the current notes schema:
+
+       SELECT DATABASE();
+       SHOW COLUMNS FROM notes;
+
+5. If is_pinned is missing, apply the pinning prerequisite:
+
+       ALTER TABLE notes ADD COLUMN is_pinned TINYINT UNSIGNED NOT NULL DEFAULT 0;
+
+6. Apply only the following statements whose columns are missing:
+
+       ALTER TABLE notes ADD COLUMN category VARCHAR(60) DEFAULT NULL;
+       ALTER TABLE notes ADD COLUMN tags_json TEXT NULL;
+
+7. Verify all column definitions against database/schema.sql.
+   Stop and investigate if an existing column has an incompatible definition.
+8. Confirm existing note counts and data remain intact, then deploy
+   the updated backend and verify authenticated note operations.
+
+Do not run the ALTER statements blindly or concurrently. Existing
+columns must not be added again. MySQL DDL may implicitly commit;
+use a verified backup rather than assuming transactional rollback.
+The local-only migration guard must remain enabled.
