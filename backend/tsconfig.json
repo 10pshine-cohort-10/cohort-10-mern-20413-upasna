@@ -1,0 +1,24 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "allowJs": true,
+        "checkJs": true,
+        "noEmit": true,
+        "strict": true,
+        "esModuleInterop": true,
+        "forceConsistentCasingInFileNames": true,
+        "skipLibCheck": true,
+        "types": ["node"]
+    },
+    "include": [
+        "src/**/*.js",
+        "src/**/*.d.ts",
+        "database/migrate-note-pinning.js",
+        "database/migrate-note-organization.js"
+    ],
+    "exclude": [
+        "node_modules"
+    ]
+}
