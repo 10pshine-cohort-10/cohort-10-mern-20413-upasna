@@ -10,6 +10,11 @@ const mysql = require('mysql2/promise');
 /** @type {typeof import('supertest')} */
 const request = require('supertest');
 
+/**
+ * Profile data as serialized in the HTTP JSON response.
+ * @typedef {{success: true, profile: {id: number, name: string, email: string, created_at: string}}} ProfileResponseBody
+ */
+
 // Integration tests must be explicitly enabled
 const integrationSuite =
     process.env.RUN_DB_INTEGRATION === '1'
@@ -768,8 +773,15 @@ integrationSuite('Notes App API Integration Tests', function () {
         const url = '/api/auth/profile';
         const before = await client.get(url).set('Authorization', owner.token);
         expect(before.status).to.equal(200);
-        expect(before.body.profile).to.have.all.keys('id', 'name', 'email', 'created_at');
-        expect(before.body.profile.id).to.equal(owner.id);
+        /** @type {ProfileResponseBody} */
+        const beforeBody = before.body;
+        expect(beforeBody.success).to.equal(true);
+        expect(beforeBody.profile).to.have.all.keys('id', 'name', 'email', 'created_at');
+        expect(beforeBody.profile.id).to.equal(owner.id);
+        expect(beforeBody.profile.name).to.be.a('string');
+        expect(beforeBody.profile.email).to.be.a('string');
+        expect(beforeBody.profile.created_at).to.be.a('string');
+        expect(Number.isNaN(Date.parse(beforeBody.profile.created_at))).to.equal(false);
         const input = { name: 'Updated User', email: 'changed-' + owner.id + '@example.com', currentPassword: password };
         const invalid = await client.patch(url).set('Authorization', owner.token).send({ ...input, email: 'bad' });
         expect(invalid.status).to.equal(400);
@@ -779,11 +791,19 @@ integrationSuite('Notes App API Integration Tests', function () {
         expect(duplicate.status).to.equal(409);
         const updated = await client.patch(url).set('Authorization', owner.token).send({ ...input, id: other.id, name: ' Updated User ', email: input.email.toUpperCase() });
         expect(updated.status).to.equal(200);
-        expect(updated.body.profile).to.deep.equal({ ...before.body.profile, name: input.name, email: input.email });
+        /** @type {ProfileResponseBody} */
+        const updatedBody = updated.body;
+        expect(updatedBody.profile).to.deep.equal({ ...beforeBody.profile, name: input.name, email: input.email });
         const saved = await client.get(url).set('Authorization', owner.token);
-        expect(saved.body.profile).to.deep.equal(updated.body.profile);
+        expect(saved.status).to.equal(200);
+        /** @type {ProfileResponseBody} */
+        const savedBody = saved.body;
+        expect(savedBody.profile).to.deep.equal(updatedBody.profile);
         const untouched = await client.get(url).set('Authorization', other.token);
-        expect(untouched.body.profile.email).to.equal(other.email);
+        expect(untouched.status).to.equal(200);
+        /** @type {ProfileResponseBody} */
+        const untouchedBody = untouched.body;
+        expect(untouchedBody.profile.email).to.equal(other.email);
         expect((await client.post('/api/auth/login').send({ email: owner.email, password })).status).to.equal(401);
         expect((await client.post('/api/auth/login').send({ email: input.email, password })).status).to.equal(200);
     });
